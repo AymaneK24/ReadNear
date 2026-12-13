@@ -1,0 +1,9 @@
+r1.salma@demo.bookhop.app	Salma Benali
+r2.youssef@demo.bookhop.app	Youssef Amrani
+r3.amina@demo.bookhop.app	Amina Tazi
+r4.omar@demo.bookhop.app	Omar Idrissi
+r5.hiba@demo.bookhop.app	Hiba
+r6.mehdi@demo.bookhop.app	Mehdi
+r7.camille@demo.bookhop.app	Camille
+r8.haruto@demo.bookhop.app	Haruto
+r9.maya@demo.bookhop.app	Maya

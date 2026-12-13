@@ -1,0 +1,5 @@
+/* Small adaptations of the prototype CSS for React/Next (links used where the prototype had buttons). */
+.navbar a.back, a.row, a.acard, a.tile { text-decoration: none; color: inherit }
+.navbar a.back { color: var(--coral) }
+a.row { display: flex }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }

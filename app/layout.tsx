@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Newsreader } from "next/font/google";
 import { ThemeProvider, themeBootScript } from "@/components/shell/ThemeProvider";
+import { SessionProvider } from "@/components/auth/Session";
 import "@/styles/tokens.css";
 import "@/styles/frame.css";
 import "@/styles/controls.css";
@@ -12,6 +13,7 @@ import "@/styles/chat.css";
 import "@/styles/profile.css";
 import "@/styles/onboarding.css";
 import "@/styles/voice.css";
+import "@/styles/adapt.css";
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-inter" });
 const newsreader = Newsreader({
@@ -41,7 +43,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <SessionProvider>{children}</SessionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

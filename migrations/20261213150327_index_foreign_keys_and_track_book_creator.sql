@@ -1,0 +1,11 @@
+alter table public.books add column created_by text default auth.uid() references auth."user"(id) on delete set null;
+create index books_created_by_idx on public.books (created_by);
+drop policy "books_insert_signed_in" on public.books;
+create policy "books_insert_own" on public.books for insert to authenticated with check ((select auth.uid()) = created_by);
+create index articles_book_idx on public.articles (book_id);
+create index messages_sender_idx on public.messages (sender_id);
+create index partner_books_book_idx on public.partner_books (book_id);
+create index partners_applicant_idx on public.partners (applicant_id);
+create index quotes_book_idx on public.quotes (book_id);
+create index requests_book_idx on public.requests (book_id);
+create index requests_give_book_idx on public.requests (give_book_id);
