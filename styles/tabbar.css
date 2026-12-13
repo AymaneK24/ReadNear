@@ -1,0 +1,7 @@
+/* ===== Tab bar (standard iOS) ===== */
+#tabbar{position:absolute;left:0;right:0;bottom:0;z-index:20;display:flex;height:var(--tabh);padding-bottom:var(--bottom);background:color-mix(in srgb,var(--tab) 94%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:inset 0 .5px 0 var(--sep)}
+#tabbar :is(button,a){text-decoration:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding-top:6px;font-size:10px;font-weight:500;color:#8E8A86;position:relative}
+#tabbar :is(button,a).on{color:var(--coral)}
+.badge{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:600;line-height:17px;text-align:center;padding:0 4px}
+#app.hide-tabs #tabbar{display:none}
+

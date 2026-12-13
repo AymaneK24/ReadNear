@@ -1,0 +1,8 @@
+/* voice */
+.composer .mic{background:var(--fill);color:var(--ink)}
+.composer .mic.on{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #ff3b3033}}
+.stack{display:flex}.stack img,.stack .av{width:28px!important;height:28px!important;border:2px solid var(--card);margin-left:-8px}.stack>:first-child{margin-left:0}
+.topbar{display:flex;justify-content:space-between;padding:0 8px}
+.topbar button{width:44px;height:44px;display:grid;place-items:center;color:var(--coral)}
+#toast{position:absolute;left:50%;top:calc(var(--top) + 8px);z-index:90;transform:translateX(-50%);max-width:90%;width:max-content;padding:12px 18px;border-radius:22px;background:#1C1C1EF0;color:#fff;font-size:15px;font-weight:500;box-shadow:0 8px 24px #0003;text-align:center}

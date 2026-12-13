@@ -1,0 +1,13 @@
+/* onboarding */
+#onb{position:absolute;inset:0;z-index:60;background:var(--bg);overflow-y:auto}
+.ob{min-height:100%;display:flex;flex-direction:column;padding:calc(var(--top) + 10px) 0 calc(var(--bottom) + 16px)}
+.ob .bars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 16px 18px}.ob .bars i{height:4px;border-radius:2px;background:var(--fill)}.ob .bars i.on{background:var(--coral)}
+.ob .push{margin-top:auto;padding:20px 16px 0}
+.ob .lead{font-size:17px;color:var(--sec);padding:6px 16px 0}
+.selfie{width:220px;height:220px;margin:28px auto 0;border-radius:50%;border:3px solid var(--teal);background:var(--tinted);display:grid;place-items:center;overflow:hidden;color:var(--ph)}
+.selfie img{width:100%;height:100%;object-fit:cover}
+.google{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 .5px #D9D2C7}
+
+.swipe[data-dir=l] .act.r,.swipe[data-dir=r] .act.l{display:none}
+.quote.lilac .cover{width:46px;height:70px}
+.row.check,.row.plainrow,.row.danger{--inset:16px}

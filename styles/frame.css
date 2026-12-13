@@ -1,0 +1,26 @@
+/* ===== App frame: a phone-width column, centred on large screens ===== */
+#app{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;margin:0 auto;overflow:hidden;background:#000}
+#stage{position:absolute;inset:0;background:var(--bg);overflow:hidden;transform-origin:50% 0;transition:transform .32s cubic-bezier(.2,.8,.2,1),border-radius .32s,filter .32s}
+#app.paged #stage{transform:translateY(calc(var(--top) + 4px)) scale(.92);border-radius:12px;filter:brightness(.62)}
+@media(min-width:600px){
+ body{display:grid;place-items:center}
+ #app{height:min(932px,calc(100dvh - 32px));border-radius:46px;box-shadow:0 30px 80px #2a1d1033,0 0 0 10px #1c1c1e}
+}
+
+/* ===== Scrolling screens ===== */
+.screen{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--top) + 8px) 0 calc(var(--tabh) + 24px)}
+.screen.pushed{padding-bottom:calc(var(--bottom) + 24px)}
+.pad{padding:0 16px}
+.eyebrow{font-size:13px;font-weight:600;color:var(--sec);letter-spacing:.2px;padding:0 16px}
+.large{font-size:34px;font-weight:700;letter-spacing:.2px;line-height:41px}
+.titlerow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 16px 0}
+.h2{font-size:22px;font-weight:700;letter-spacing:.2px;line-height:28px}
+.h3{font-size:20px;font-weight:700;line-height:25px}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;padding:0 16px;margin-top:24px}
+.secsub{font-size:15px;color:var(--sec);padding:2px 16px 0}
+.link{color:var(--coral);font-size:17px}
+.caps{font-size:13px;color:var(--sec);text-transform:uppercase;padding:0 32px;margin:22px 0 7px;letter-spacing:.1px}
+.foot{font-size:13px;line-height:18px;color:var(--sec);padding:8px 32px 0}
+.sub{color:var(--sec);font-size:15px}
+.small{font-size:13px;color:var(--sec)}
+

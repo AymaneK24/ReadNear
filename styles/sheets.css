@@ -1,0 +1,47 @@
+/* ===== Sheets ===== */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:40;background:var(--bg);border-radius:14px 14px 0 0;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .34s cubic-bezier(.2,.8,.2,1);box-shadow:0 -4px 30px #0003}
+.sheet.open{transform:none}
+.sheet.page{top:calc(var(--top) + 14px)}
+.sheet.tall{top:calc(var(--top) + 100px)}
+.sheet.medium{max-height:70%}
+.sheet .sbody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(var(--bottom) + 24px)}
+.sheet .sfoot{flex:none;padding:12px 16px calc(var(--bottom) + 10px);background:var(--bg)}
+.sheet .sfoot .small{text-align:center;margin-top:10px}
+.sclose{position:absolute;right:16px;top:12px;z-index:3}
+.snav{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:44px;padding:0 16px}
+.snav .l{justify-self:start;color:var(--coral)}.snav .c{font-weight:600}.snav .r{justify-self:end;color:var(--coral);font-weight:600}
+.snav .r:disabled{color:var(--ph)}
+#scrim{position:absolute;inset:0;z-index:39;background:#0000;transition:background .3s;pointer-events:none}
+#scrim.on{pointer-events:auto}#scrim.dim{background:#0006}
+
+/* reader profile */
+.rp{text-align:center;padding:16px 16px 0}
+.rp .av{width:92px;height:92px;margin:6px auto 0;font-size:37px}
+.rp h1{font-size:28px;font-weight:700;line-height:34px;margin-top:12px}
+.rp .sub{margin-top:2px}
+.covers3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px 16px 0}
+.covers3 .cover{width:100%;aspect-ratio:112/168;font-size:15px}
+.quote{color:var(--dark);position:relative;margin:12px 16px 0;padding:14px 16px 14px 28px;border-radius:16px;background:var(--peach);text-align:left;display:block;width:calc(100% - 32px)}
+.quote::before{content:"";position:absolute;left:14px;top:16px;bottom:16px;width:3px;border-radius:2px;background:var(--coral)}
+.quote q{display:block;font:italic 400 19px/25px var(--serif);quotes:"“" "”"}
+.quote span{display:block;font-size:13px;font-weight:500;color:var(--darksec);margin-top:8px}
+.quote.lilac{background:var(--lilac);display:flex;gap:14px;padding:10px 14px;align-items:flex-start}.quote.lilac::before{display:none}
+.quote.lilac q{font-size:17px;line-height:23px;margin-top:4px}
+
+/* book sheet */
+.bk{text-align:center;padding:8px 16px 0}
+.bk .cover{width:128px;height:192px;margin:4px auto 0;font-size:17px}
+.bk h1{font:700 26px/31px var(--serif);margin-top:16px}
+.desc{font:17px/26px var(--serif);color:var(--prose);padding:0 16px;margin-top:14px;text-align:left}
+textarea.note{width:100%;min-height:88px;border:0;outline:0;resize:vertical;padding:12px 16px;font:italic 17px/24px var(--serif);background:var(--card);border-radius:12px;display:block}
+
+/* shelf swipe */
+.swipe{position:relative;overflow:hidden;background:var(--card);--inset:76px}
+.swipe .act{position:absolute;top:0;bottom:0;width:100%;display:flex;align-items:center;color:#fff;font-size:13px;font-weight:600}
+.swipe .act.l{left:0;background:var(--green);justify-content:flex-start;padding-left:26px}
+.swipe .act.r{right:0;background:var(--red);justify-content:flex-end;padding-right:22px}
+.swipe .act span{display:flex;flex-direction:column;align-items:center;gap:4px;width:44px}
+.swipe .row{z-index:2;transition:transform .25s;touch-action:pan-y;min-height:90px}
+.swipe.dragging .row{transition:none}
+.swipe .cover{width:44px;height:66px}
+

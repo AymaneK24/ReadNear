@@ -1,0 +1,22 @@
+/* ===== Design tokens (Figma page "v3 iOS HIG") ===== */
+:root{
+ --bg:#F7F3EC;--card:#FFFFFF;--ink:#0D2225;--teal:#294246;--sec:#6E6762;--sep:#E6DFD4;--fill:#EDE7DD;--ph:#8E8A86;--chev:#C4BDB3;
+ --peach:#FFDCA8;--coral:#E8694A;--sage:#8DAF8B;--lilac:#D9CCF2;--sky:#BFE0E6;--walnut:#452F29;--violet:#6A4B8F;--tinted:#E3EAE8;--blush:#F4E6DE;
+ --green:#34C759;--red:#FF3B30;--blue:#0A84FF;--tab:#FFFDF9;--hi:#FFFFFF;--tealtxt:#294246;--prose:#1D2B2D;--acc:#F2EEE7;--mapbg:#ECE7DC;--road:#FFFFFF;--park:#D3E0CC;--water:#C9DDE2;--dark:#0D2225;--darksec:#6E6762;
+ --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",var(--font-inter),"Inter",system-ui,sans-serif;
+ --serif:"New York",var(--font-newsreader),"Newsreader",ui-serif,Georgia,serif;
+ --top:max(env(safe-area-inset-top),14px);--bottom:env(safe-area-inset-bottom);
+ --tabh:calc(49px + var(--bottom));
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font:17px/1.3 var(--sans);color:var(--ink);background:#E8E2D7;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;text-align:inherit}
+a{color:inherit}
+img{display:block}
+:root[data-theme=dark]{--bg:#121110;--card:#1E1C1A;--hi:#3A3632;--ink:#F3EEE6;--teal:#3E6E67;--tealtxt:#A6D3CA;--sec:#A39C94;--sep:#34302C;--fill:#2A2724;--ph:#8D8780;--chev:#5E5852;--tinted:#24312F;--blush:#3A2720;--tab:#171513;--prose:#E7E1D8;--acc:#1E1C1A;--mapbg:#24221F;--road:#3A3733;--park:#2C3A2C;--water:#1E2E33;--violet:#7D5FA6;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root[data-theme=system]{--bg:#121110;--card:#1E1C1A;--hi:#3A3632;--ink:#F3EEE6;--teal:#3E6E67;--tealtxt:#A6D3CA;--sec:#A39C94;--sep:#34302C;--fill:#2A2724;--ph:#8D8780;--chev:#5E5852;--tinted:#24312F;--blush:#3A2720;--tab:#171513;--prose:#E7E1D8;--acc:#1E1C1A;--mapbg:#24221F;--road:#3A3733;--park:#2C3A2C;--water:#1E2E33;--violet:#7D5FA6;color-scheme:dark}}
+[hidden]{display:none!important}
+svg.i{flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+
