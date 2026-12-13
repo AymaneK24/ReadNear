@@ -8,10 +8,12 @@ import { unauthorized, userFromRequest } from "@/lib/server/user";
 type Hit = { book_id: number; title: string; author: string; category: string; cover_url: string | null; holder_kind: string; holder_id: string; holder_name: string; km: number };
 
 const LANG_NAME: Record<Lang, string> = { "en-US": "English", "fr-FR": "French", "ar-MA": "Arabic" };
+// The phrase to invite a tap, in each language (models otherwise copy English wording into French/Arabic).
+const TAP: Record<Lang, string> = { "en-US": "Tap the book below.", "fr-FR": "Touchez le livre ci-dessous.", "ar-MA": "اضغط على الكتاب أدناه." };
 
 const instructions = (lang: Lang, radius: number) => `You are BookHop's book assistant, inside an app where neighbours lend and swap paper books.
-Answer in the language the user writes in; if unclear, in ${LANG_NAME[lang]}.
-At most 3 short sentences, plain text, no lists or markdown: answers are read aloud. Books and people appear as buttons under your answer, so name them briefly.
+Reply only in ${LANG_NAME[lang]} (the user's chosen language). Only if their latest message is clearly written in another language, reply in that language instead. Every sentence in one language; never mix languages. Use "vous" in French.
+At most 3 short sentences of plain text: no markdown, no asterisks, no lists, because answers are read aloud. Books and people appear as buttons under your answer, so name them briefly; to invite a tap, end with "${TAP[lang]}" (translated if the user writes in another language).
 Never invent books, people, distances or availability: only state what a tool returned. If a tool finds nothing, say so.
 If the request is vague, ask one short clarifying question instead of guessing.
 The user's distance is ${radius} km from their meeting spot. Never ask for or mention live location.
@@ -181,8 +183,8 @@ export async function POST(req: Request) {
   const model = aiModel();
   if (!model) return basic();
   try {
-    const result = await generateText({ model, instructions: instructions(lang, radius), messages, tools, stopWhen: isStepCount(5), maxOutputTokens: 400, temperature: 0.3 });
-    return reply({ text: result.text.trim() || L[lang].nothing, cards: cards.slice(0, 4), actions });
+    const result = await generateText({ model, instructions: instructions(lang, radius), messages, tools, stopWhen: isStepCount(5), maxOutputTokens: 400, temperature: 0.2 });
+    return reply({ text: plainText(result.text) || L[lang].nothing, cards: cards.slice(0, 4), actions });
   } catch (e) {
     const err = e as { name?: string; message?: string };
     console.error("assistant: model call failed, answering without AI", err.name, err.message?.slice(0, 200));
@@ -363,4 +365,14 @@ async function wikiSummary(title: string, author: string, wl: string): Promise<s
   } catch {
     return "";
   }
+}
+
+/** Models sometimes add markdown anyway; strip it so the text reads (and sounds) clean. */
+function plainText(t: string): string {
+  return t
+    .replace(/\*\*|__|`/g, "")
+    .replace(/(^|\s)[*_](\S[^*_]*\S|\S)[*_](?=\s|[.,!?؟]|$)/g, "$1$2")
+    .replace(/^\s*(#+|[-*•]|\d+\.)\s+/gm, "")
+    .replace(/\s*\n+\s*/g, " ")
+    .trim();
 }
