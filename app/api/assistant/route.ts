@@ -142,9 +142,9 @@ export async function POST(req: Request) {
     const err = e as { name?: string; message?: string };
     console.error("assistant: Bedrock call failed", err.name, err.message?.slice(0, 200));
     // Account-level states (new or unverified account, model not enabled, zero daily quota).
-    const setup = /being verified|not available for this account|use case details|tokens per day|AccessDenied/i.test(err.message || "");
+    const setup = /being verified|not available for this account|use case details|tokens per day|AccessDenied|invalid.api.key|Invalid API Key/i.test(err.message || "");
     return Response.json(
-      { error: setup ? "The assistant isn’t available yet: Amazon Bedrock access for this AWS account is still being set up." : "The assistant is not available right now. Try again later." },
+      { error: setup ? "The assistant isn’t available yet: the AI model provider is not set up for this app yet." : "The assistant is not available right now. Try again later." },
       { status: 503 },
     );
   }

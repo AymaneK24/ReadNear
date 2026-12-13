@@ -66,6 +66,7 @@ Check the rules: `AMPLIFY_BACKEND_URL=http://localhost:3001 AMPLIFY_BACKEND_PUBL
 | `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | browser: Google Maps JavaScript API (map, Places search, directions). Public by design: restrict it to your site's domains in Google Cloud | your key | `aws amplifygen3 var set NEXT_PUBLIC_GOOGLE_MAPS_KEY <key> -e preview` |
 | `BUCKET_NAME`, `BUCKET_REGION` | server: photo bucket | the bucket name, `eu-north-1` | `s3` integration `bookhop_media` |
 | `BEDROCK_REGION`, `BEDROCK_MODEL_ID` / `AI_MODEL_ID` | server: assistant model | `eu-north-1`, `eu.anthropic.claude-haiku-5-5` | `bedrock` integration `bookhop_ai` (pins the model) |
+| `GROQ_API_KEY` (secret), `GROQ_MODEL` | server: assistant model on Groq; when the key is set it is used instead of Bedrock | your key | `var set GROQ_API_KEY --secret -e preview` |
 | `NOTIFY_FROM_EMAIL`, `SES_REGION` | server: sender of request emails (Amazon SES). Empty = no emails | a verified SES address | see "Email notifications" |
 | `APP_URL` | server: link in emails | `http://localhost:3000` | the site URL |
 
@@ -96,8 +97,10 @@ Production: the same `var set` / `integration connect` with `-e production`, the
 The code is ready (`auth.signIn.social({ provider: "google" })`); it needs an OAuth client:
 
 1. Google Cloud console → APIs & Services → Credentials → Create OAuth client ID (Web application).
-2. Authorized redirect URIs: `http://localhost:3001/auth/callback/google` (local) and
-   `<backend URL>/auth/callback/google` for each environment (`aws amplifygen3 backend info -e preview`).
+2. Authorized redirect URIs (the **backend** URL, not the site URL; `aws amplifygen3 backend info -e <env> --region eu-north-1` prints it):
+   - `http://localhost:3001/auth/callback/google` (local)
+   - `https://source-upload-f3892a--bookhop.backend.amplify.app/auth/callback/google` (preview)
+   - production: its backend URL exists after the first production deploy.
 3. Add to `amplify.jsonc` inside `backend.auth`:
    ```jsonc
    "socialProviders": { "google": { "clientId": "<id>.apps.googleusercontent.com", "clientSecret": "${env:GOOGLE_CLIENT_SECRET}" } }
