@@ -47,3 +47,15 @@ next-env.d.ts
 
 # prototype key file (contains a real Google Maps key)
 /prototype/config.js
+/prototype/index.html
+
+# not part of the app's code: planning notes, the old HTML prototype, local caches
+/PLAN.md
+/prototype/
+/cache/
+
+# local editor, tool and log files
+.vscode/
+.idea/
+.claude/settings.local.json
+*.log

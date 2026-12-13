@@ -4,7 +4,7 @@ import { sesClient } from "@/lib/server/aws";
 import { unauthorized, userFromRequest } from "@/lib/server/user";
 
 const EVENTS = {
-  asked: (who: string, book: string, kind: string) => [`${who} wants to ${kind} ${book}`, `${who} asked to ${kind} “${book}” on BookHop.`],
+  asked: (who: string, book: string, kind: string) => [`${who} wants to ${kind} ${book}`, `${who} asked to ${kind} “${book}” on ReadNear.`],
   accepted: (who: string, book: string) => [`${who} accepted your request`, `${who} accepted your request for “${book}”. Agree on a public place in the chat.`],
   declined: (who: string, book: string) => [`Request for ${book} declined`, `${who} declined the request for “${book}”.`],
   on_the_way: (who: string, book: string) => [`${who} is on the way`, `${who} is on the way to get “${book}”.`],
@@ -51,9 +51,9 @@ export async function POST(req: Request) {
   try {
     await sesClient().send(
       new SendEmailCommand({
-        FromEmailAddress: `BookHop <${from}>`,
+        FromEmailAddress: `ReadNear <${from}>`,
         Destination: { ToAddresses: [email] },
-        Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: `${text}\n\nOpen the request: ${link}\n\n– BookHop` } } } },
+        Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: `${text}\n\nOpen the request: ${link}\n\n– ReadNear` } } } },
       }),
     );
     return Response.json({ sent: true });

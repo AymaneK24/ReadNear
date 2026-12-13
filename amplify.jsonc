@@ -1,5 +1,5 @@
 {
-  "name": "bookhop",
+  "name": "readnear",
   "env": {
     "production": {},
     "preview": {}
@@ -11,7 +11,7 @@
   },
   "backend": {
     "auth": {
-      "appName": "BookHop",
+      "appName": "ReadNear",
       "emailAndPassword": { "enabled": true },
       "socialProviders": {
         "google": {

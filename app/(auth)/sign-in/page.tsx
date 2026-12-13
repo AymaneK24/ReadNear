@@ -51,7 +51,7 @@ export default function SignIn() {
       <div style={{ textAlign: "center", marginTop: "7vh" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={LOGO} width={88} height={88} alt="" style={{ margin: "0 auto" }} />
-        <h1 className="large" style={{ marginTop: 14 }}>BookHop</h1>
+        <h1 className="large" style={{ marginTop: 14 }}>ReadNear</h1>
         <p className="sub" style={{ marginTop: 4 }}>Read it. Pass it on.</p>
       </div>
       <div className="pad" style={{ marginTop: 36 }}>

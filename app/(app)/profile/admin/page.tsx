@@ -85,7 +85,7 @@ export default function AdminPage() {
                   </a>
                 )}
                 {a.email && (
-                  <a className="link" style={{ fontSize: 13, display: "block" }} href={`mailto:${a.email}?subject=${encodeURIComponent("BookHop: your application for " + a.name)}`}>
+                  <a className="link" style={{ fontSize: 13, display: "block" }} href={`mailto:${a.email}?subject=${encodeURIComponent("ReadNear: your application for " + a.name)}`}>
                     {a.email}
                   </a>
                 )}

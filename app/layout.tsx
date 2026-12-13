@@ -25,9 +25,9 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "BookHop",
+  title: "ReadNear",
   description: "Borrow and exchange books with readers near you.",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "BookHop" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "ReadNear" },
 };
 
 export const viewport: Viewport = {

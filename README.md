@@ -1,8 +1,8 @@
-# BookHop
+# ReadNear
 
 Borrow and exchange books with readers near you. A Next.js (App Router, TypeScript) web app on
-**AWS Amplify Gen 3**, with its Postgres backend and sign-in, built from the prototype in
-`prototype/index.html` (same colours, fonts, spacing, iOS tab bar and sheets).
+**AWS Amplify Gen 3**, with its Postgres backend and sign-in, built from an HTML
+prototype (kept locally, not in the repository) with the same colours, fonts, spacing, iOS tab bar and sheets.
 
 | Feature | Where |
 |---|---|
@@ -166,7 +166,7 @@ before sign-in is the right colour. Data an older version left in a browser is o
 The Explore search bar finds nearby books by title or author and also by meaning ("something scary", "a story
 set in space", other languages): `/api/search` sends the titles near the user to the AI model, which picks the
 ones that fit. The assistant can also suggest any real book in the world: each suggestion is checked on Open
-Library, and books nobody nearby has are shown as "Not on BookHop yet"; a tap saves one to the private
+Library, and books nobody nearby has are shown as "Not on ReadNear yet"; a tap saves one to the private
 Interested shelf. Without a working model, both fall back to plain word matching.
 
 ### Map and place search
@@ -178,7 +178,7 @@ load (no WebGL, tiles unreachable) the app falls back to a simple drawn map.
 
 ### Assistant and voice
 
-`/api/assistant` sends the last 10 messages with a short system prompt (BookHop book assistant, the user's
+`/api/assistant` sends the last 10 messages with a short system prompt (ReadNear book assistant, the user's
 language, at most 3 sentences, never invent books, people or distances, ask when vague) and five tools that
 query the database as the user: `search_nearby_books`, `get_book_details`, `list_my_requests`,
 `respond_to_request` (only shows a confirm button; the app applies it after the tap) and

@@ -8,7 +8,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; label?: stri
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
-    console.error(`BookHop: ${this.props.label || "screen"} failed`, error);
+    console.error(`ReadNear: ${this.props.label || "screen"} failed`, error);
   }
   render() {
     if (!this.state.failed) return this.props.children;

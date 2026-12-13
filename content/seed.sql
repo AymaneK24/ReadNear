@@ -1,4 +1,4 @@
--- BookHop content seed: real partner libraries, ebook websites and their books.
+-- ReadNear content seed: real partner libraries, ebook websites and their books.
 -- Starts empty on purpose. Fill in what you need, then run:
 --   local:    aws amplifygen3 local backend seed --file content/seed.sql
 --   deployed: aws amplifygen3 backend seed --file content/seed.sql --env preview --region eu-north-1

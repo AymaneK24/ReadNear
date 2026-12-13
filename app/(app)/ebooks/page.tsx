@@ -42,7 +42,7 @@ export default function EbooksPage() {
           </button>
         ))}
       </div>
-      <p className="foot">Run a library or an ebook website? <a className="link" style={{ fontSize: 13 }} href="/partners">List it on BookHop</a>.</p>
+      <p className="foot">Run a library or an ebook website? <a className="link" style={{ fontSize: 13 }} href="/partners">List it on ReadNear</a>.</p>
     </div>
   );
 }

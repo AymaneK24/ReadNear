@@ -39,7 +39,7 @@ export function InterestsStep({ userId, initial, onDone }: { userId: string; ini
       </div>
       <div className="push">
         <p className="small" style={{ textAlign: "center", marginBottom: 12 }}>{picked.length} of 4 selected</p>
-        <button className="btn" onClick={done} disabled={!picked.length || busy}>Open BookHop</button>
+        <button className="btn" onClick={done} disabled={!picked.length || busy}>Open ReadNear</button>
       </div>
     </div>
   );
