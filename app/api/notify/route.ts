@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   const admin = createServerAdmin({ baseUrl: `${process.env.AMPLIFY_BACKEND_URL}/auth` });
   const { data: recipient } = await admin.getUser({ id: to });
   const email = (recipient as { email?: string } | null)?.email;
-  if (!email || email.endsWith("@demo.bookhop.app")) return Response.json({ sent: false });
+  if (!email) return Response.json({ sent: false });
 
   const who = sender?.display_name?.split(" ")[0] || "A reader";
   const book = (r.book as { title: string } | null)?.title || "a book";

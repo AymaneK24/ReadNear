@@ -36,18 +36,11 @@ export function bookFromDoc(d: OLDoc) {
 }
 
 type Info = { key: string | null; img: string | null; year: number | null };
-const cacheKey = "bookhop-ol";
-const memo: Record<string, Info> = (() => {
-  if (typeof localStorage === "undefined") return {};
-  try {
-    return JSON.parse(localStorage.getItem(cacheKey) || "{}");
-  } catch {
-    return {};
-  }
-})();
+// Lookups are cached in memory for this visit only; book data itself lives in the books table.
+const memo: Record<string, Info> = {};
 const inflight: Record<string, Promise<Info>> = {};
 
-/** Cover, work key and year for a catalogue book (looked up once, cached in this browser). */
+/** Cover, work key and year for a catalogue book (looked up once per visit). */
 export function enrich(title: string, author: string): Promise<Info> {
   const k = `${title}|${author}`;
   if (memo[k]) return Promise.resolve(memo[k]);
@@ -55,9 +48,6 @@ export function enrich(title: string, author: string): Promise<Info> {
     .then(([d]) => {
       const info = { key: d?.key && /^\/works\/\w+$/.test(d.key) ? d.key : null, img: d ? coverOf(d) : null, year: Number(d?.first_publish_year) || null };
       memo[k] = info;
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(memo));
-      } catch {}
       return info;
     })
     .finally(() => delete inflight[k]));
@@ -68,5 +58,5 @@ export async function describe(olKey: string | null): Promise<string> {
   if (!olKey) return "";
   const w = await get<{ description?: string | { value?: string } }>(`${OL}${olKey}.json`);
   const d = typeof w.description === "string" ? w.description : w.description?.value;
-  return clean((d || "").split("----------")[0]).slice(0, 900);
+  return clean((d || "").split("----------")[0]).slice(0, 4000);
 }

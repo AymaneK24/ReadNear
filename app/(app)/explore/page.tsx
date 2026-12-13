@@ -90,7 +90,7 @@ export default function ExplorePage() {
           <Icon name="pin" size={24} />
         </button>
       </div>
-      {!MAPS_KEY && <div className="mapnote">Demo map. Set NEXT_PUBLIC_GOOGLE_MAPS_KEY for the real map.</div>}
+      {!MAPS_KEY && <div className="mapnote">Simple map: the Google Maps key is not set.</div>}
       <button
         className="mapbtn"
         onClick={() => sheet.open("page", () => <AssistantSheet />)}
@@ -182,7 +182,7 @@ export default function ExplorePage() {
             </div>
           ) : (
             <Empty>
-              {ex.q ? `No reader nearby has “${ex.q}”.` : `Nobody within ${radius} km of ${spot ? spot.name : "your spot"}.`}
+              {ex.q ? `No reader nearby has “${ex.q}”.` : `No readers near you yet (within ${radius} km of ${spot ? spot.name : "your spot"}). Invite a friend who reads.`}
               {next && !ex.q && (
                 <button className="btn tinted" onClick={() => setRadius(next)}>
                   Look within {next} km

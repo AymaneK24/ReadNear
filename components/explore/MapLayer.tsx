@@ -41,7 +41,7 @@ export function MapLayer({ visible }: { visible: boolean }) {
     const off = onMapsAuthFailure(() => {
       setGmap(null);
       overlay.current = null;
-      toast("Google Maps key rejected. Showing the demo map.");
+      toast("Google Maps is unavailable. Showing a simple map.");
     });
     loadMaps().then((google) => {
       if (!live || !google || !gdiv.current) return;

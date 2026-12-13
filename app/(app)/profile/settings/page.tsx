@@ -1,4 +1,5 @@
 "use client";
+import { LANGS } from "@/lib/assistant";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -23,7 +24,7 @@ export default function SettingsPage() {
   const sheet = useSheet();
   const { signOut } = useSession();
   const { theme, setTheme } = useTheme();
-  const { me, spot, saveProfile } = useApp();
+  const { me, spot, saveProfile, settings, saveSettings } = useApp();
   const [photo, setPhoto] = useState(me.photo);
   const [name, setName] = useState(me.display_name);
   const [job, setJob] = useState(me.job);
@@ -116,6 +117,27 @@ export default function SettingsPage() {
             {l}
           </button>
         ))}
+      </div>
+      <div className="caps">Assistant</div>
+      <div className="seg" style={{ marginTop: 0, marginBottom: 10 }} role="radiogroup" aria-label="Assistant language">
+        {LANGS.map((l) => (
+          <button key={l.id} role="radio" aria-checked={settings.voice_lang === l.id} className={settings.voice_lang === l.id ? "on" : ""} onClick={() => saveSettings({ voice_lang: l.id })}>
+            {l.label}
+          </button>
+        ))}
+      </div>
+      <div className="group">
+        <label className="row">
+          <span className="grow t">Read answers aloud</span>
+          <input type="checkbox" className="switch" checked={settings.voice_on} onChange={(e) => saveSettings({ voice_on: e.target.checked })} />
+        </label>
+        <label className="row">
+          <span className="grow">
+            <span className="t">Send automatically after speaking</span>
+            <span className="s" style={{ display: "block" }}>Off: check or correct the words, then tap Send</span>
+          </span>
+          <input type="checkbox" className="switch" checked={settings.auto_send} onChange={(e) => saveSettings({ auto_send: e.target.checked })} />
+        </label>
       </div>
       <div className="caps">Meeting spot</div>
       <div className="group">

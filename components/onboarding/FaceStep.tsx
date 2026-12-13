@@ -5,7 +5,7 @@ import { useToast } from "@/components/shell/Toast";
 import { readPhoto } from "@/lib/image";
 import { Bars } from "./Bars";
 
-/** Demo face check: a selfie is shown on screen only; it is never uploaded or stored. */
+/** Face check (no face matching yet): a selfie is shown on screen only; it is never uploaded or stored. */
 export function FaceStep({ onDone }: { onDone: () => void }) {
   const toast = useToast();
   const [selfie, setSelfie] = useState("");
@@ -23,7 +23,7 @@ export function FaceStep({ onDone }: { onDone: () => void }) {
       </p>
       <div className="push">
         <p className="small" style={{ textAlign: "center", marginBottom: 12 }}>
-          Demo check: no face matching. The photo is not saved or sent.
+          Your photo stays on this device: it is not saved or sent.
         </p>
         {selfie && (
           <button className="btn" onClick={onDone}>Continue</button>

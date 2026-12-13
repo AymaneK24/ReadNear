@@ -1,12 +1,16 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type Theme, useTheme } from "@/components/shell/ThemeProvider";
 import { useMe, useSession } from "@/components/auth/Session";
 import { backend } from "@/lib/backend";
 import type { Book, Profile, ShelfStatus } from "@/lib/types";
 import type { OLDoc } from "@/lib/openlibrary";
-import { bookFromDoc } from "@/lib/openlibrary";
+import { bookFromDoc, describe } from "@/lib/openlibrary";
 import { DEFAULT_CENTER, type LatLng } from "@/lib/geo";
 
+export type VoiceLang = "en-US" | "fr-FR" | "ar-MA";
+/** Per-user settings, stored in profiles_private (only the owner can read them). */
+export type Settings = { theme: Theme; radius_km: number; voice_on: boolean; voice_lang: VoiceLang; auto_send: boolean };
 export type ShelfItem = { status: ShelfStatus; book: Book; updated_at: string };
 
 type Api = {
@@ -17,6 +21,9 @@ type Api = {
   following: Set<string>;
   radius: number;
   setRadius: (r: number) => void;
+  settings: Settings;
+  saveSettings: (patch: Partial<Settings> & { device_import_done_at?: string }) => Promise<boolean>;
+  deviceImportDone: boolean;
   spot: { name: string; at: LatLng } | null;
   center: LatLng;
   pending: number;
@@ -42,7 +49,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [shelf, setShelf] = useState<Map<number, ShelfItem>>(new Map());
   const [following, setFollowing] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState(0);
-  const [radius, setRadiusState] = useState(50);
+  const fromPriv = (): Settings => ({
+    theme: (priv?.theme as Theme) || "system",
+    radius_km: priv?.radius_km || 50,
+    voice_on: !!priv?.voice_on,
+    voice_lang: (priv?.voice_lang as VoiceLang) || guessLang(),
+    auto_send: !!priv?.auto_send,
+  });
+  const [settings, setSettings] = useState<Settings>(fromPriv);
+  const [importDone, setImportDone] = useState(!!priv?.device_import_done_at);
+  const radius = settings.radius_km;
 
   const loadShelf = useCallback(async () => {
     const { data } = await backend().from("shelf").select("status, updated_at, book:books(*)").eq("owner_id", user.id);
@@ -58,8 +74,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [user.id]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved radius once on mount
-    setRadiusState(Number(localStorage.getItem("bookhop-radius")) || 50);
     loadShelf();
     loadFollows();
     reloadRequests();
@@ -67,10 +81,31 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [loadShelf, loadFollows, reloadRequests]);
 
-  const setRadius = useCallback((r: number) => {
-    localStorage.setItem("bookhop-radius", String(r));
-    setRadiusState(r);
-  }, []);
+  const saveSettings = useCallback(
+    async (patch: Partial<Settings> & { device_import_done_at?: string }) => {
+      const { device_import_done_at, ...rest } = patch;
+      setSettings((cur) => ({ ...cur, ...rest }));
+      if (device_import_done_at) setImportDone(true);
+      const { error } = await backend().from("profiles_private").update(patch).eq("id", user.id);
+      return !error;
+    },
+    [user.id],
+  );
+  const setRadius = useCallback((r: number) => void saveSettings({ radius_km: r }), [saveSettings]);
+
+  // Theme: the account's setting wins after sign-in; later changes are saved to the account.
+  // (The browser keeps a copy only so the next page load starts in the right theme.)
+  const { theme, setTheme } = useTheme();
+  const themeReady = useRef(false);
+  useEffect(() => {
+    if (!themeReady.current) {
+      themeReady.current = true;
+      if (theme !== settings.theme) setTheme(settings.theme);
+      return;
+    }
+    if (theme !== settings.theme) saveSettings({ theme });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme]);
 
   const setStatus = useCallback(
     async (bookId: number, status: ShelfStatus | null) => {
@@ -86,7 +121,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const addBook = useCallback(async (doc: OLDoc) => {
     const b = backend();
-    const row = bookFromDoc(doc);
+    const row = { ...bookFromDoc(doc), description: null as string | null };
+    row.description = (await describe(row.ol_key).catch(() => "")) || null;
     await b.from("books").upsert(row, { onConflict: "dedupe_key", ignoreDuplicates: true });
     const { data } = await b
       .from("books")
@@ -133,6 +169,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       following,
       radius,
       setRadius,
+      settings,
+      saveSettings,
+      deviceImportDone: importDone,
       spot,
       center: spot?.at || DEFAULT_CENTER,
       pending,
@@ -144,7 +183,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       reloadRequests,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [me, user.id, priv, shelf, following, radius, pending, reload, setStatus, addBook, toggleFollow, saveProfile, reloadRequests, setRadius],
+    [me, user.id, priv, shelf, following, radius, pending, reload, setStatus, addBook, toggleFollow, saveProfile, reloadRequests, setRadius, settings, saveSettings, importDone],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+function guessLang(): VoiceLang {
+  const l = typeof navigator !== "undefined" ? navigator.language.toLowerCase() : "en";
+  return l.startsWith("fr") ? "fr-FR" : l.startsWith("ar") ? "ar-MA" : "en-US";
 }

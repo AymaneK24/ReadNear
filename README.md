@@ -6,7 +6,7 @@ Borrow and exchange books with readers near you. A Next.js (App Router, TypeScri
 
 | Feature | Where |
 |---|---|
-| Sign-in (email/password, Google), onboarding (demo face check, name, 18+ date of birth, photo, terms, up to 4 interests) | `app/(auth)/`, `components/onboarding/` |
+| Sign-in (email/password, Google), onboarding (photo face check, kept on the device, name, 18+ date of birth, photo, terms, up to 4 interests) | `app/(auth)/`, `components/onboarding/` |
 | Explore: Google Map, reader and library pins, draggable "Nearby" sheet, 5/50/100 km from your meeting spot | `app/(app)/explore/`, `components/explore/` |
 | Reader profile: books read, quote kept, articles, Follow, ask to borrow or exchange | `components/explore/ReaderSheet.tsx` |
 | Requests: asked → accepted → on the way → done, chat, directions link, email notifications | `app/(app)/requests/`, `app/api/notify/` |
@@ -14,7 +14,7 @@ Borrow and exchange books with readers near you. A Next.js (App Router, TypeScri
 | Articles: rich-text editor, cover photo and photos in S3, drafts, reading view | `components/articles/`, `app/(app)/articles/`, `app/api/upload/`, `app/api/media/` |
 | Profile, Following, Settings, light/dark/automatic theme | `app/(app)/profile/` |
 | Partners: libraries (map pin) and ebook websites (Ebooks tab) apply to be listed | `app/(app)/partners/`, `app/(app)/ebooks/` |
-| AI assistant (Amazon Bedrock): nearby books within your distance, ideas from your interests, summaries, accept/decline after you confirm, voice in/out | `app/api/assistant/`, `components/assistant/` |
+| Book assistant (Amazon Bedrock or Groq, with a no-AI fallback): nearby books within your distance, ideas from your interests, summaries, accept/decline after you confirm, English/French/Arabic, voice in/out | `app/api/assistant/`, `components/assistant/` |
 
 ## Privacy and data rules
 
@@ -43,11 +43,10 @@ Prerequisites: Node.js 22.12+, Docker running, AWS CLI v2 (latest), AWS credenti
 npm install
 cp .env.example .env.local        # then fill in the values (see below)
 aws amplifygen3 local run         # starts Postgres + auth + Data API (port 3001) and Next.js (port 3000)
-./scripts/seed-local.sh           # once: the prototype's sample readers, libraries, books, quotes, articles
 ```
 
-Open http://localhost:3000, create an account and pick a meeting spot (try "Café Clock, Marrakesh": the
-sample readers are around Marrakesh, with a few in Casablanca, Paris, Tokyo and New York).
+Open http://localhost:3000, create an account and pick a meeting spot. The app starts empty: readers are real
+accounts, and libraries/ebook sites are added as described in "Adding real content".
 
 `local stop` stops the stack and keeps the data. Emails sent by the local backend (password reset) land in
 Mailpit at http://localhost:8025.
@@ -85,7 +84,6 @@ aws amplifygen3 integration connect bedrock --name bookhop_ai --env preview --re
   --arn arn:aws:bedrock:eu-north-1:775482273583:inference-profile/eu.anthropic.claude-haiku-5-5
 aws amplifygen3 var set NEXT_PUBLIC_GOOGLE_MAPS_KEY <key> -e preview --region eu-north-1
 aws amplifygen3 deploy --env preview --region eu-north-1
-./scripts/seed-env.sh preview                                          # demo data on preview
 ```
 
 Integrations give the deployed server code least-privilege access to just that bucket and that model.
@@ -123,12 +121,52 @@ message (`app/api/notify`). Setup:
   environment in `full` role-permissions mode (the role then has `PowerUserAccess`; narrow it with
   `env edit --role-arn`). That is a security decision, so it's not enabled yet.
 
+### Adding real content (libraries, ebook websites, books)
+
+The database starts with no sample data. Readers sign up in the app. Libraries and ebook websites either
+apply in the app (the Partners page, linked from Settings; applications arrive as `pending`) or you add
+them yourself with SQL:
+
+1. Edit `content/seed.sql` (a commented template: uncomment and fill in the examples; keep the
+   `on conflict do nothing` / `where not exists` guards so it can run twice).
+2. Run it: `aws amplifygen3 local backend seed --file content/seed.sql` (local) or
+   `aws amplifygen3 backend seed --file content/seed.sql --env preview --region eu-north-1`.
+3. Check: `aws amplifygen3 db query --env preview --region eu-north-1 "select id, kind, name, status from public.partners"`.
+
+A library needs `lat`/`lng` to get a map pin and `status = 'approved'` to be visible; `partner_books` lists the
+books it holds. Book covers must be `https://covers.openlibrary.org/...` URLs.
+
 ### Approving a partner
 
 ```bash
 aws amplifygen3 db query --env preview "update public.partners set status='approved', lat=31.63, lng=-7.99 where id=<id>"
 ```
 Libraries need `lat`/`lng` to appear on the map; ebook websites appear in Ebooks.
+
+### Where user data lives
+
+Everything a user creates or chooses is in Postgres, so it follows the account to every browser: profile,
+meeting spot (`profiles`), private details and settings (theme, distance, read-aloud, assistant language,
+auto-send: `profiles_private`), shelf, quotes, follows, requests and chat, articles (photos in S3) and the
+shared book catalogue with descriptions (`books`). The browser keeps only the theme, so the first paint
+before sign-in is the right colour. Data an older version left in a browser is offered once as
+"Import data from this device" on Home, then removed from the browser.
+
+### Assistant and voice
+
+`/api/assistant` sends the last 10 messages with a short system prompt (BookHop book assistant, the user's
+language, at most 3 sentences, never invent books, people or distances, ask when vague) and five tools that
+query the database as the user: `search_nearby_books`, `get_book_details`, `list_my_requests`,
+`respond_to_request` (only shows a confirm button; the app applies it after the tap) and
+`suggest_from_interests`. Answers come back as text plus book/person/request cards rendered as buttons.
+Without a model (no Bedrock access, no Groq key, quota used up) the same tools answer common questions in
+English, French and Arabic.
+
+Voice uses the browser: speech recognition with the language chosen in the assistant (English, Français,
+العربية / ar-MA), and speech synthesis read sentence by sentence with a matching voice. Firefox has no speech
+recognition; the assistant says so. **Production speech-to-text:** use Amazon Transcribe streaming
+(consistent accuracy across browsers, Moroccan Arabic support) through a server route; see the TODO in
+`lib/speech.ts`.
 
 ### Amazon Bedrock access
 
@@ -157,7 +195,7 @@ while testing: `aws amplifygen3 access-control enable -e preview`.
 ## Before launch
 
 - Turn on email verification: `"emailAndPassword": { "enabled": true, "requireEmailVerification": true }`.
-- Replace the demo face check with a real identity service (the selfie is never uploaded today).
+- Replace the face check with a real identity service (today it does no face matching; the selfie never leaves the device).
 - Review the Terms and Privacy text for the countries you serve.
 - Add a Content-Security-Policy that allows Google Maps, Open Library covers and the backend URL
   (`next.config.ts` already sets HSTS, nosniff, frame and permissions headers).

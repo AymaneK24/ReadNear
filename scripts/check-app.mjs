@@ -32,7 +32,7 @@ try {
   for (const u of [a, b]) {
     const p = await u.db.from("profiles_private").insert({ id: u.id, first_name: "T", last_name: u === a ? "A" : "B", date_of_birth: "1990-05-05", face_checked_at: new Date().toISOString() });
     ok(!p.error, `private details saved (${u === a ? "A" : "B"})`);
-    const q = await u.db.from("profiles").insert({ id: u.id, display_name: `Tester ${u === a ? "A" : "B"}`, verified: true, onboarded: true, interests: ["Classics", "Science"], spot_name: "Café Test", spot_lat: 31.63, spot_lng: -7.99 });
+    const q = await u.db.from("profiles").insert({ id: u.id, display_name: `Tester ${u === a ? "A" : "B"}`, verified: true, onboarded: true, interests: ["Classics", "Science"], spot_name: "Café Test", ...(u === a ? { spot_lat: 31.63, spot_lng: -7.99 } : { spot_lat: 48.8566, spot_lng: 2.3522 }) });
     ok(!q.error, `public profile saved (${u === a ? "A" : "B"})`);
   }
   // Privacy.
@@ -45,18 +45,25 @@ try {
   const anon = await createClientFromEnv().from("profiles").select("id");
   ok(!anon.data?.length, "signed-out visitors see no profiles");
 
-  // Nearby (from the meeting spot).
-  const near5 = await a.db.rpc("nearby", { radius_km: 5 });
-  ok(near5.data?.some((p) => p.name === "Salma Benali") && near5.data?.some((p) => p.kind === "library"), "nearby(5 km) finds Salma and a partner library");
-  ok(!near5.data?.some((p) => p.name === "Camille"), "nearby(5 km) leaves out Paris");
-  const nb = await a.db.rpc("nearby_books", { radius_km: 50, categories: ["Classics"] });
-  ok(nb.data?.length > 0 && nb.data.every((x) => x.category === "Classics"), "nearby_books filters by interest");
-
-  // Shelf visibility.
-  const book = (await a.db.from("books").select("id, title").limit(2)).data;
+  // Shelf visibility (A adds two books of its own; the catalogue may be empty).
+  const tag = Date.now();
+  const titles = [`Check Classic ${tag}`, `Check Plan ${tag}`];
+  const ins = await a.db.from("books").insert([{ title: titles[0], author: "Tester", category: "Classics" }, { title: titles[1], author: "Tester", category: "Science" }]).select("id, title");
+  ok(!ins.error, "a reader can add books to the catalogue");
+  const book = ins.data;
+  console.log("test books:", titles.join(", "));
   await a.db.from("shelf").insert([{ owner_id: a.id, book_id: book[0].id, status: "finished" }, { owner_id: a.id, book_id: book[1].id, status: "will" }]);
   const seen = await b.db.from("shelf").select("status").eq("owner_id", a.id);
   ok(seen.data?.length === 1 && seen.data[0].status === "finished", "others see only Finished/Reading shelf rows");
+
+  // Nearby, measured between meeting spots (A in Marrakesh, B in Paris).
+  const near5 = await b.db.rpc("nearby", { radius_km: 5 });
+  ok(!near5.data?.some((p) => p.id === a.id), "nearby(5 km) leaves out a reader 1,900 km away");
+  const far = await b.db.rpc("nearby", { radius_km: 20000 });
+  ok(far.data?.some((p) => p.id === a.id), "a larger distance includes them");
+  const nb = await b.db.rpc("nearby_books", { radius_km: 20000, categories: ["Classics"] });
+  ok(nb.data?.some((x) => x.title === titles[0]) && nb.data.every((x) => x.category === "Classics"), "nearby_books finds finished books and filters by interest");
+  ok(!nb.data?.some((x) => x.title === titles[1]), "nearby_books never shows a 'Will have' book");
 
   // Request flow: B asks A, wrong-side steps are refused.
   const r = await b.db.from("requests").insert({ requester_id: b.id, owner_id: a.id, book_id: book[0].id, kind: "borrow" }).select("id").single();

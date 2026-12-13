@@ -25,6 +25,7 @@ export function BookSheet({ book, holder }: { book: Book; holder?: Place }) {
   useEffect(() => {
     let live = true;
     (async () => {
+      if (book.description) return live && setDesc(book.description); // saved with the book
       let key = book.ol_key;
       if (!key) {
         const i = await enrich(book.title, book.author).catch(() => null);

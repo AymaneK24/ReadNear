@@ -1,4 +1,6 @@
 "use client";
+import { EditorSheet } from "@/components/articles/EditorSheet";
+import { DeviceImport } from "@/components/app/DeviceImport";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -72,6 +74,7 @@ export default function HomePage() {
           <Avatar name={me.display_name} photo={me.photo} size={36} />
         </Link>
       </div>
+      <DeviceImport />
       <label className="search">
         <Icon name="search" size={17} />
         <input type="search" placeholder="Books, readers, articles" value={hq} onChange={(e) => setHq(e.target.value)} autoComplete="off" aria-label="Search books, readers and articles" />
@@ -119,15 +122,24 @@ export default function HomePage() {
             </div>
           ) : (
             <p className="secsub" style={{ marginTop: 8 }}>
-              Nothing within {radius} km yet. <Link className="link" href="/explore" style={{ fontSize: 15 }}>Open the map</Link>
+              No books near you yet within {radius} km. Add yours to your shelf so neighbours can find them. <Link className="link" href="/explore" style={{ fontSize: 15 }}>Open the map</Link>
             </p>
           )}
           <div className="sechead">
             <span className="h2">From readers</span>
           </div>
-          {sorted.slice(0, 6).map((a) => (
-            <ArticleCard key={a.id} a={a} author={a.author} following={following.has(a.author_id)} onOpen={() => router.push(`/articles/${a.id}`)} />
-          ))}
+          {sorted.length ? (
+            sorted.slice(0, 6).map((a) => (
+              <ArticleCard key={a.id} a={a} author={a.author} following={following.has(a.author_id)} onOpen={() => router.push(`/articles/${a.id}`)} />
+            ))
+          ) : (
+            <p className="secsub" style={{ marginTop: 8 }}>
+              No articles yet.{" "}
+              <button className="link" style={{ fontSize: 15 }} onClick={() => sheet.open("page", () => <EditorSheet />)}>
+                Write the first one
+              </button>
+            </p>
+          )}
           <div className="caps">No books yet?</div>
           <div className="group">
             <Link className="row" href="/ebooks">

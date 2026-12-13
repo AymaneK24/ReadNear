@@ -69,6 +69,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           dedupe_key: string | null
+          description: string | null
           id: number
           ol_key: string | null
           title: string
@@ -81,6 +82,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           dedupe_key?: string | null
+          description?: string | null
           id?: never
           ol_key?: string | null
           title: string
@@ -93,6 +95,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           dedupe_key?: string | null
+          description?: string | null
           id?: never
           ol_key?: string | null
           title?: string
@@ -281,34 +284,52 @@ export type Database = {
       }
       profiles_private: {
         Row: {
+          auto_send: boolean
           created_at: string
           date_of_birth: string
+          device_import_done_at: string | null
           face_checked_at: string | null
           first_name: string
           id: string
           last_name: string
+          radius_km: number
           terms_accepted_at: string
+          theme: string
           updated_at: string
+          voice_lang: string | null
+          voice_on: boolean
         }
         Insert: {
+          auto_send?: boolean
           created_at?: string
           date_of_birth: string
+          device_import_done_at?: string | null
           face_checked_at?: string | null
           first_name: string
           id?: string
           last_name: string
+          radius_km?: number
           terms_accepted_at?: string
+          theme?: string
           updated_at?: string
+          voice_lang?: string | null
+          voice_on?: boolean
         }
         Update: {
+          auto_send?: boolean
           created_at?: string
           date_of_birth?: string
+          device_import_done_at?: string | null
           face_checked_at?: string | null
           first_name?: string
           id?: string
           last_name?: string
+          radius_km?: number
           terms_accepted_at?: string
+          theme?: string
           updated_at?: string
+          voice_lang?: string | null
+          voice_on?: boolean
         }
         Relationships: []
       }
