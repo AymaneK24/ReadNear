@@ -95,8 +95,11 @@ try {
   ok((await b.db.from("articles").select("id").eq("id", art.data.id)).data?.length === 0, "drafts are visible only to their author");
 
   // Partners: applications stay pending; contact email unreadable.
-  ok(!(await b.db.from("partners").insert({ kind: "ebooks", name: "Check Books", contact_email: "x@example.com", website: "https://example.com" })).error, "anyone can apply as a partner");
-  ok(!!(await b.db.from("partners").insert({ kind: "ebooks", name: "Sneaky", contact_email: "x@example.com", status: "approved" })).error, "an application cannot approve itself");
+  const { data: app, error: appErr } = await b.db.from("partners").insert({ kind: "ebooks", name: "Check Books", website: "https://example.com" }).select("id").single();
+  ok(!appErr && !(await b.db.from("partner_contacts").insert({ partner_id: app.id, contact_email: "x@example.com" })).error, "anyone can apply as a partner");
+  ok(((await b.db.from("partner_contacts").select("contact_email")).data || []).length === 0, "applicants cannot read contact emails back (admins only)");
+  ok(!(await b.db.from("partners").update({ status: "approved" }).eq("id", app.id).select("id")).data?.length, "a non-admin cannot approve an application");
+  ok(!!(await b.db.from("partners").insert({ kind: "ebooks", name: "Sneaky", website: "https://example.com", status: "approved" })).error, "an application cannot approve itself");
   ok(!!(await b.db.from("partners").select("contact_email").limit(1)).error, "partner contact emails are not readable");
 
   // API routes act as the user.

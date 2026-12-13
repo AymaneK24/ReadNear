@@ -1,6 +1,6 @@
 import { generateText, isStepCount, tool, type ModelMessage } from "ai";
 import { z } from "zod";
-import { type AssistantReply, type BookCard, type Card, type ConfirmAction, type Lang, twoSentences } from "@/lib/assistant";
+import { type AssistantReply, type BookCard, type Card, type ConfirmAction, type IdeaCard, type Lang, twoSentences } from "@/lib/assistant";
 import { CATEGORIES } from "@/lib/catalog";
 import { aiModel } from "@/lib/server/aws";
 import { unauthorized, userFromRequest } from "@/lib/server/user";
@@ -14,7 +14,8 @@ const TAP: Record<Lang, string> = { "en-US": "Tap the book below.", "fr-FR": "To
 const instructions = (lang: Lang, radius: number) => `You are BookHop's book assistant, inside an app where neighbours lend and swap paper books.
 Reply only in ${LANG_NAME[lang]} (the user's chosen language). Only if their latest message is clearly written in another language, reply in that language instead. Every sentence in one language; never mix languages. Use "vous" in French.
 At most 3 short sentences of plain text: no markdown, no asterisks, no lists, because answers are read aloud. Books and people appear as buttons under your answer, so name them briefly; to invite a tap, end with "${TAP[lang]}" (translated if the user writes in another language).
-Never invent books, people, distances or availability: only state what a tool returned. If a tool finds nothing, say so.
+Never invent people, distances or availability: only state what a tool returned.
+When the user wants ideas or recommendations, asks for a specific book, or a search finds nothing nearby, call recommend_books with real, well-known books that fit (from your own knowledge; for a specific book include that book itself). Name only the books the tool returned (you may translate their titles); never mention the others. Say clearly which ones are not on BookHop near them yet; they can tap one to save it to their Interested list.
 If the request is vague, ask one short clarifying question instead of guessing.
 The user's distance is ${radius} km from their meeting spot. Never ask for or mention live location.
 To accept or decline a request, call list_my_requests, then respond_to_request. That only shows a confirm button; tell the user to tap it.`;
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   const cards: Card[] = [];
   const actions: ConfirmAction[] = [];
   const addCard = (c: Card) => {
-    const key = (x: Card) => (x.type === "book" ? `b${x.book_id}` : x.type === "person" ? `p${x.id}` : `r${x.request_id}`);
+    const key = (x: Card) => (x.type === "book" ? `b${x.book_id}` : x.type === "person" ? `p${x.id}` : x.type === "idea" ? `i${x.title.toLowerCase()}` : `r${x.request_id}`);
     if (!cards.some((x) => key(x) === key(c))) cards.push(c);
   };
   const bookCard = (h: Hit): BookCard => ({ type: "book", book_id: h.book_id, title: h.title, author: h.author, cover_url: h.cover_url, holder_kind: h.holder_kind, holder_id: h.holder_id, holder_name: h.holder_name, km: h.km });
@@ -74,6 +75,57 @@ export async function POST(req: Request) {
       }
       rows.forEach((h) => addCard(bookCard(h)));
       return { interests, matches_interests: matchesInterests, results: rows.map((h) => ({ ...h, km: round(h.km) })) };
+    },
+    async recommend(books: { title: string; author?: string }[]) {
+      type Doc = { key: string; title: string; author_name?: string[]; cover_i?: number; subject?: string[]; first_publish_year?: number; edition_count?: number };
+      const short = (t: string) => t.split(/[:(]/)[0].trim();
+      const nn = (t: string) => short(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+      const nearby = async (t: string) => {
+        const { data } = await db.rpc("nearby_books", { radius_km: radius, search: short(t).slice(0, 80) });
+        return ((data || []) as Hit[]).sort((a, b) => a.km - b.km)[0];
+      };
+      const ol = async (qs: string) =>
+        ((await fetch(`https://openlibrary.org/search.json?${qs}&limit=10&fields=key,title,author_name,cover_i,subject,first_publish_year,edition_count`, { signal: AbortSignal.timeout(5000) })
+          .then((r) => r.json())
+          .catch(() => null))?.docs || []) as Doc[];
+      // The real book: same title (not a collection or study guide), most published first.
+      const best = (docs: Doc[], want: string) => {
+        const w = nn(want);
+        // Exact title, or close (a subtitle/article more), never an edition that bundles several books.
+        const score = (d: Doc) => {
+          const t = nn(d.title);
+          if (t === w) return 2;
+          return (t.includes(w) || w.includes(t)) && Math.abs(t.length - w.length) <= 12 ? 1 : 0;
+        };
+        return docs.filter((d) => !d.title.includes(";") && score(d) > 0).sort((a, b) => score(b) - score(a) || (b.edition_count || 0) - (a.edition_count || 0))[0];
+      };
+      const found = await Promise.all(
+        books.slice(0, 4).map(async ({ title, author }) => {
+          const here = await nearby(title);
+          if (here) return { card: bookCard(here) as Card, out: { title: here.title, author: here.author, on_bookhop_nearby: true, holder: here.holder_name, km: round(here.km) } };
+          const a = author ? `&author=${encodeURIComponent(author)}` : "";
+          const d = best(await ol(`title=${encodeURIComponent(short(title))}${a}`), title) || best(await ol(`q=${encodeURIComponent(`${short(title)} ${author || ""}`)}`), title);
+          if (!d) return null; // not a real book we can confirm: leave it out
+          const there = await nearby(d.title);
+          if (there) return { card: bookCard(there) as Card, out: { title: there.title, author: there.author, on_bookhop_nearby: true, holder: there.holder_name, km: round(there.km) } };
+          const idea: IdeaCard = {
+            type: "idea",
+            title: d.title.slice(0, 300),
+            author: (d.author_name?.[0] || author || "").slice(0, 200),
+            cover_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
+            ol_key: /^\/works\/\w+$/.test(d.key) ? d.key : null,
+            year: d.first_publish_year || null,
+            subject: (d.subject || []).slice(0, 12),
+          };
+          return { card: idea as Card, out: { title: idea.title, author: idea.author, on_bookhop_nearby: false } };
+        }),
+      );
+      const ok = found.filter((f): f is NonNullable<typeof f> => !!f);
+      ok.forEach((f) => addCard(f.card));
+      return {
+        results: ok.map((f) => f.out),
+        note: "Mention only these books. on_bookhop_nearby=true: a nearby reader or library has it (say who). false: the book exists but is not on BookHop near the user yet; they can tap it to save it to their Interested list. Books missing from results could not be confirmed: do not mention them.",
+      };
     },
     async details({ title, author }: { title: string; author?: string }) {
       const wl = lang.slice(0, 2); // Wikipedia edition: en, fr, ar
@@ -167,6 +219,17 @@ export async function POST(req: Request) {
       inputSchema: z.object({ id: z.number().int().describe("request_id from list_my_requests"), decision: z.enum(["accept", "decline"]) }),
       execute: ({ id, decision }) => fn.respond({ request_id: id, decision }),
     }),
+    recommend_books: tool({
+      description: "Recommend real books from your own knowledge (any book in the world, not only BookHop's). Checks each one exists and whether someone nearby has it; the others are shown as 'not on BookHop yet'.",
+      inputSchema: z.object({
+        books: z
+          .array(z.object({ title: z.string().describe("The book's original title (usually English), not a translation"), author: z.string().optional() }))
+          .min(1)
+          .max(4)
+          .describe("2 to 4 well-known books that fit the request"),
+      }),
+      execute: ({ books }) => fn.recommend(books),
+    }),
     suggest_from_interests: tool({
       description: "Books near the user in their interest categories that are not on their shelf yet.",
       inputSchema: z.object({}),
@@ -183,7 +246,14 @@ export async function POST(req: Request) {
   const model = aiModel();
   if (!model) return basic();
   try {
-    const result = await generateText({ model, instructions: instructions(lang, radius), messages, tools, stopWhen: isStepCount(5), maxOutputTokens: 400, temperature: 0.2 });
+    const ask = (temperature: number) => generateText({ model, instructions: instructions(lang, radius), messages, tools, stopWhen: isStepCount(5), maxOutputTokens: 500, temperature });
+    // The model now and then sends malformed tool arguments: try once more before the basic answers.
+    const result = await ask(0.2).catch((e) => {
+      cards.length = 0;
+      actions.length = 0;
+      if (/parse|JSON|tool/i.test(String((e as Error)?.message))) return ask(0);
+      throw e;
+    });
     return reply({ text: plainText(result.text) || L[lang].nothing, cards: cards.slice(0, 4), actions });
   } catch (e) {
     const err = e as { name?: string; message?: string };

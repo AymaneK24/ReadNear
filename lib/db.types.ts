@@ -11,6 +11,21 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      admins: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       articles: {
         Row: {
           author_id: string
@@ -183,12 +198,35 @@ export type Database = {
           },
         ]
       }
+      partner_contacts: {
+        Row: {
+          contact_email: string
+          partner_id: number
+        }
+        Insert: {
+          contact_email: string
+          partner_id: number
+        }
+        Update: {
+          contact_email?: string
+          partner_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_contacts_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: true
+            referencedRelation: "partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       partners: {
         Row: {
           about: string
           address: string | null
           applicant_id: string | null
-          contact_email: string
+          contact_email: string | null
           created_at: string
           hours: string | null
           id: number
@@ -203,7 +241,7 @@ export type Database = {
           about?: string
           address?: string | null
           applicant_id?: string | null
-          contact_email: string
+          contact_email?: string | null
           created_at?: string
           hours?: string | null
           id?: never
@@ -218,7 +256,7 @@ export type Database = {
           about?: string
           address?: string | null
           applicant_id?: string | null
-          contact_email?: string
+          contact_email?: string | null
           created_at?: string
           hours?: string | null
           id?: never

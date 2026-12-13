@@ -9,7 +9,7 @@ import { useSheet } from "@/components/shell/Sheets";
 import { useToast } from "@/components/shell/Toast";
 import { Avatar, Chevron, Cover } from "@/components/ui/bits";
 import { Icon } from "@/components/ui/Icon";
-import { type AssistantReply, type BookCard, type Card, type ConfirmAction, LANGS } from "@/lib/assistant";
+import { type AssistantReply, type BookCard, type Card, type ConfirmAction, type IdeaCard, LANGS } from "@/lib/assistant";
 import { api, backend } from "@/lib/backend";
 import { fmtKm } from "@/lib/geo";
 import { notify } from "@/lib/notify";
@@ -21,7 +21,7 @@ type Msg = { who: "me" | "bot"; text: string; cards?: Card[]; actions?: (Confirm
 // The conversation stays while the app is open (cleared on reload, never stored).
 let saved: Msg[] = [];
 
-const T: Record<VoiceLang, { hi: string; chips: string[]; placeholder: string; listening: string; noMic: string; done: (d: string) => string; failed: string; offline: string }> = {
+const T: Record<VoiceLang, { hi: string; chips: string[]; placeholder: string; listening: string; noMic: string; done: (d: string) => string; failed: string; offline: string; ideaNew: string; ideaSaved: string; ideaToast: string }> = {
   "en-US": {
     hi: "Hi! Ask me for a book near you, an idea, a summary, or your requests.",
     chips: ["Suggest a book", "Science books near me", "Summary of Dracula", "My requests"],
@@ -31,6 +31,9 @@ const T: Record<VoiceLang, { hi: string; chips: string[]; placeholder: string; l
     done: (d) => `Done: request ${d}.`,
     failed: "Something went wrong. Try again.",
     offline: "I can’t reach the server. Check your connection.",
+    ideaNew: "Not on BookHop yet · tap to save",
+    ideaSaved: "Saved to Interested ✓",
+    ideaToast: "Saved to Interested. You’ll see when a reader near you has it.",
   },
   "fr-FR": {
     hi: "Bonjour ! Demandez-moi un livre près de vous, une idée, un résumé ou vos demandes.",
@@ -41,6 +44,9 @@ const T: Record<VoiceLang, { hi: string; chips: string[]; placeholder: string; l
     done: (d) => `C’est fait : demande ${d === "accepted" ? "acceptée" : "refusée"}.`,
     failed: "Une erreur est survenue. Réessayez.",
     offline: "Impossible de joindre le serveur. Vérifiez votre connexion.",
+    ideaNew: "Pas encore sur BookHop · touchez pour garder",
+    ideaSaved: "Ajouté à Intéressé ✓",
+    ideaToast: "Ajouté à Intéressé. Vous verrez quand un lecteur proche l’aura.",
   },
   "ar-MA": {
     hi: "مرحبًا! اطلب مني كتابًا قريبًا منك، أو اقتراحًا، أو ملخصًا، أو طلباتك.",
@@ -51,6 +57,9 @@ const T: Record<VoiceLang, { hi: string; chips: string[]; placeholder: string; l
     done: (d) => (d === "accepted" ? "تم قبول الطلب." : "تم رفض الطلب."),
     failed: "حدث خطأ. حاول مرة أخرى.",
     offline: "تعذر الاتصال بالخادم. تحقق من اتصالك.",
+    ideaNew: "غير متوفر على BookHop بعد · اضغط للحفظ",
+    ideaSaved: "أضيف إلى المهتم بها ✓",
+    ideaToast: "أضيف إلى المهتم بها. سترى عندما يتوفر عند قارئ قريب.",
   },
 };
 
@@ -59,7 +68,8 @@ export function AssistantSheet() {
   const sheet = useSheet();
   const toast = useToast();
   const router = useRouter();
-  const { radius, reloadRequests, settings, saveSettings } = useApp();
+  const { radius, reloadRequests, settings, saveSettings, addBook, setStatus, shelf } = useApp();
+  const [kept, setKept] = useState<Set<string>>(new Set());
   const ex = useExplore();
   const lang = settings.voice_lang;
   const t = T[lang];
@@ -119,7 +129,18 @@ export function AssistantSheet() {
     } else if (c.type === "person") {
       const p = ex.places.find((x) => x.kind === "reader" && x.id === c.id) || placeOf(c.id, c.name, "reader", 0);
       sheet.push(() => <ReaderSheet place={p} />);
-    } else openBook(c);
+    } else if (c.type === "idea") saveIdea(c);
+    else openBook(c);
+  }
+  // A book nobody nearby has yet: keep it on the private "Interested" shelf.
+  async function saveIdea(c: IdeaCard) {
+    const k = c.title.toLowerCase();
+    if (kept.has(k)) return;
+    const book = await addBook({ key: c.ol_key || undefined, title: c.title, author_name: c.author ? [c.author] : undefined, subject: c.subject, first_publish_year: c.year || undefined, cover_i: Number(c.cover_url?.match(/\/id\/(\d+)/)?.[1]) || undefined });
+    if (!book) return toast("Could not save that book. Try again.");
+    if (!shelf.has(book.id) && !(await setStatus(book.id, "interested"))) return toast("Could not save that book. Try again.");
+    setKept((s) => new Set(s).add(k));
+    toast(t.ideaToast);
   }
   function openBook(b: BookCard) {
     const holder = b.holder_id ? ex.places.find((p) => p.kind === b.holder_kind && p.id === b.holder_id) || placeOf(b.holder_id, b.holder_name || "", b.holder_kind, b.km || 0) : undefined;
@@ -219,10 +240,16 @@ export function AssistantSheet() {
               {!!m.cards?.length && (
                 <div className="group" style={{ marginTop: 8, ["--inset" as string]: "62px" }}>
                   {m.cards.map((c) => (
-                    <button key={c.type + (c.type === "book" ? c.book_id : c.type === "person" ? c.id : c.request_id)} className="row" onClick={() => openCard(c)} dir="auto">
-                      {c.type === "book" ? <Cover book={c} cls="s" /> : c.type === "person" ? <Avatar name={c.name} size={36} /> : <Icon name="chat" size={22} />}
+                    <button key={c.type + (c.type === "book" ? c.book_id : c.type === "person" ? c.id : c.type === "idea" ? c.title : c.request_id)} className="row" onClick={() => openCard(c)} dir="auto">
+                      {c.type === "book" || c.type === "idea" ? <Cover book={c} cls="s" /> : c.type === "person" ? <Avatar name={c.name} size={36} /> : <Icon name="chat" size={22} />}
                       <span className="grow">
-                        <span className="t">{c.type === "book" ? c.title : c.type === "person" ? c.name : c.line}</span>
+                        <span className="t">{c.type === "book" || c.type === "idea" ? c.title : c.type === "person" ? c.name : c.line}</span>
+                        {c.type === "idea" && (
+                          <span className="s" style={{ display: "block" }}>
+                            {c.author ? c.author + " · " : ""}
+                            {kept.has(c.title.toLowerCase()) ? t.ideaSaved : t.ideaNew}
+                          </span>
+                        )}
                         {c.type === "book" && (
                           <span className="s" style={{ display: "block" }}>
                             {c.holder_name ? `${c.holder_name.split(" ")[0]} · ${fmtKm(c.km || 0)}` : c.author}

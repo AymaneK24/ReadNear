@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app/AppData";
 import { AssistantSheet } from "@/components/assistant/AssistantSheet";
@@ -6,11 +7,14 @@ import { useExplore } from "@/components/explore/ExploreState";
 import { ReaderSheet } from "@/components/explore/ReaderSheet";
 import { SpotSheet } from "@/components/explore/SpotSheet";
 import { useSheet } from "@/components/shell/Sheets";
-import { Avatar, Chevron, Empty } from "@/components/ui/bits";
+import { BookSheet } from "@/components/explore/BookSheet";
+import { Avatar, Chevron, Cover, Empty } from "@/components/ui/bits";
 import { Icon } from "@/components/ui/Icon";
 import { count, dirUrl, fmtKm, travelMode, trip } from "@/lib/geo";
+import type { BookCard } from "@/lib/assistant";
+import { api, backend } from "@/lib/backend";
 import { geocode, type Hit } from "@/lib/places";
-import type { Place } from "@/lib/types";
+import type { Book, Place } from "@/lib/types";
 
 /** Explore: search bar, map buttons and the draggable "Nearby" sheet (prototype SCREENS.map + xbody). */
 export default function ExplorePage() {
@@ -18,6 +22,8 @@ export default function ExplorePage() {
   const ex = useExplore();
   const sheet = useSheet();
   const [placeHits, setPlaceHits] = useState<Hit[]>([]);
+  const [bookHits, setBookHits] = useState<{ q: string; books: BookCard[] } | null>(null);
+  const [bookBusy, setBookBusy] = useState(false);
   const xsheet = useRef<HTMLElement>(null);
   const asked = useRef(false);
 
@@ -47,6 +53,44 @@ export default function ExplorePage() {
       clearTimeout(t);
     };
   }, [ex.q]);
+
+  // Book search: titles and authors, plus what the AI understands ("something scary", "about space").
+  useEffect(() => {
+    const v = ex.q.trim();
+    if (v.length < 2) {
+      setBookHits(null);
+      setBookBusy(false);
+      return;
+    }
+    let live = true;
+    setBookBusy(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await api("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: v, radius }) });
+        const j = (await r.json()) as { books?: BookCard[] };
+        if (live) setBookHits({ q: v, books: r.ok ? j.books || [] : [] });
+      } catch {
+        if (live) setBookHits({ q: v, books: [] });
+      }
+      if (live) setBookBusy(false);
+    }, 600);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [ex.q, radius]);
+
+  function openBook(b: BookCard) {
+    const holder =
+      ex.places.find((p) => p.kind === b.holder_kind && p.id === b.holder_id) ||
+      ({ kind: b.holder_kind === "library" ? "library" : "reader", id: b.holder_id, name: b.holder_name || "", photo: null, spot_name: null, lat: 0, lng: 0, km: b.km || 0, book_count: 0, verified: false } as unknown as Place);
+    backend()
+      .from("books")
+      .select("*")
+      .eq("id", b.book_id)
+      .single()
+      .then(({ data }) => data && sheet.open("page", () => <BookSheet book={data as Book} holder={holder} />));
+  }
 
   // Drag between the medium and large detents (a tap toggles).
   const drag = useRef<{ y: number; top: number } | null>(null);
@@ -86,7 +130,7 @@ export default function ExplorePage() {
       <div className="xtop">
         <label className="xsearch">
           <Icon name="search" size={20} />
-          <input type="search" placeholder="Search books or readers" value={ex.q} onChange={(e) => ex.setQ(e.target.value)} autoComplete="off" aria-label="Search books or readers" />
+          <input type="search" placeholder="Search books, topics or readers" value={ex.q} onChange={(e) => ex.setQ(e.target.value)} autoComplete="off" aria-label="Search books or readers" />
         </label>
         <button className="xsq" onClick={() => sheet.open("tall", () => <SpotSheet />)} aria-label="Your meeting spot">
           <Icon name="pin" size={24} />
@@ -166,8 +210,32 @@ export default function ExplorePage() {
               </div>
             </>
           )}
+          {ex.q.trim().length >= 2 && (bookBusy || bookHits) && (
+            <>
+              <div className="caps">Books</div>
+              {bookHits?.books.length ? (
+                <div className="group" style={{ ["--inset" as string]: "62px" }}>
+                  {bookHits.books.map((b) => (
+                    <button key={b.book_id} className="row" onClick={() => openBook(b)} dir="auto">
+                      <Cover book={b} cls="s" />
+                      <span className="grow">
+                        <span className="t ell" style={{ display: "block" }}>{b.title}</span>
+                        <span className="s ell" style={{ display: "block" }}>
+                          {b.author} · {b.holder_kind === "library" ? b.holder_name : (b.holder_name || "").split(" ")[0]} · {fmtKm(b.km || 0)}
+                        </span>
+                      </span>
+                      <Chevron />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="foot">{bookBusy ? "Looking for books…" : `No book near you matches “${bookHits?.q}”.`}</p>
+              )}
+            </>
+          )}
+          {ex.q.trim() && ex.nearby.length > 0 && <div className="caps">Readers</div>}
           {ex.nearby.length ? (
-            <div className="group" style={{ marginTop: 12 }}>
+            <div className="group" style={{ marginTop: ex.q.trim() ? 0 : 12 }}>
               {ex.nearby.map((p) => (
                 <button key={p.kind + p.id} className="row" onClick={() => openPlace(p)}>
                   <Avatar name={p.name} photo={p.photo} size={40} library={p.kind === "library"} />
@@ -181,10 +249,10 @@ export default function ExplorePage() {
                 </button>
               ))}
             </div>
-          ) : (
+          ) : ex.q.trim() ? null : (
             <Empty>
-              {ex.q ? `No reader nearby has “${ex.q}”.` : `No readers near you yet (within ${radius} km of ${spot ? spot.name : "your spot"}). Invite a friend who reads.`}
-              {next && !ex.q && (
+              {`No readers near you yet (within ${radius} km of ${spot ? spot.name : "your spot"}). Invite a friend who reads.`}
+              {next && (
                 <button className="btn tinted" onClick={() => setRadius(next)}>
                   Look within {next} km
                 </button>
@@ -194,6 +262,12 @@ export default function ExplorePage() {
               </button>
             </Empty>
           )}
+          <p className="foot" style={{ textAlign: "center", marginTop: 16 }}>
+            Run a library or an ebook website?{" "}
+            <Link className="link" style={{ fontSize: 13 }} href="/partners?from=map">
+              Add it to the map
+            </Link>
+          </p>
         </div>
       </section>
     </>

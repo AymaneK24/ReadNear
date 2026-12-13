@@ -19,7 +19,9 @@ export type BookCard = {
 };
 export type PersonCard = { type: "person"; id: string; name: string };
 export type RequestCard = { type: "request"; request_id: number; line: string };
-export type Card = BookCard | PersonCard | RequestCard;
+/** A real book (checked on Open Library) that nobody near the user has yet: tap to save it to Want to read. */
+export type IdeaCard = { type: "idea"; title: string; author: string; cover_url: string | null; ol_key: string | null; year: number | null; subject: string[] };
+export type Card = BookCard | PersonCard | RequestCard | IdeaCard;
 
 /** A request answer waiting for the user's tap: the server never applies it. */
 export type ConfirmAction = { type: "respond"; request_id: number; decision: "accepted" | "declined"; label: string; summary: string };

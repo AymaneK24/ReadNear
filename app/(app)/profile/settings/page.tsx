@@ -2,7 +2,7 @@
 import { LANGS } from "@/lib/assistant";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/components/app/AppData";
 import { useSession } from "@/components/auth/Session";
 import { SpotSheet } from "@/components/explore/SpotSheet";
@@ -14,6 +14,7 @@ import { Icon } from "@/components/ui/Icon";
 import { CATEGORIES } from "@/lib/catalog";
 import { readPhoto } from "@/lib/image";
 import { safeUrl } from "@/lib/look";
+import { backend } from "@/lib/backend";
 
 const LINKS = ["Instagram", "LinkedIn", "Website"] as const;
 
@@ -26,6 +27,20 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { me, spot, saveProfile, settings, saveSettings } = useApp();
   const [photo, setPhoto] = useState(me.photo);
+  // Admins (a row in public.admins) also review partner applications.
+  const [pending, setPending] = useState<number | null>(null);
+  useEffect(() => {
+    const db = backend();
+    db.from("admins")
+      .select("user_id")
+      .eq("user_id", me.id)
+      .maybeSingle()
+      .then(async ({ data }) => {
+        if (!data) return;
+        const { count } = await db.from("partners").select("id", { count: "exact", head: true }).eq("status", "pending");
+        setPending(count || 0);
+      });
+  }, [me.id]);
   const [name, setName] = useState(me.display_name);
   const [job, setJob] = useState(me.job);
   const [bio, setBio] = useState(me.bio);
@@ -162,6 +177,13 @@ export default function SettingsPage() {
           <span className="grow t">List my library or website</span>
           <Chevron />
         </Link>
+        {pending !== null && (
+          <Link className="row plainrow" href="/profile/admin">
+            <span className="grow t">Partner applications</span>
+            {pending > 0 && <span className="val">{pending} to review</span>}
+            <Chevron />
+          </Link>
+        )}
       </div>
       <div className="group" style={{ marginTop: 24 }}>
         <button

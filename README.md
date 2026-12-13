@@ -122,7 +122,7 @@ message (`app/api/notify`). Setup:
 ### Adding real content (libraries, ebook websites, books)
 
 The database starts with no sample data. Readers sign up in the app. Libraries and ebook websites either
-apply in the app (the Partners page, linked from Settings; applications arrive as `pending`) or you add
+apply in the app (from the map or Settings; applications arrive as `pending` for an admin to review) or you add
 them yourself with SQL:
 
 1. Edit `content/seed.sql` (a commented template: uncomment and fill in the examples; keep the
@@ -136,10 +136,21 @@ books it holds. Book covers must be `https://covers.openlibrary.org/...` URLs.
 
 ### Approving a partner
 
+Libraries and ebook websites apply from the map ("Add it to the map" under Nearby) or from Settings. A
+library searches its address, so the application already has its pin location. The contact email is kept in
+`partner_contacts`, which only admins can read.
+
+Admins are the users listed in `public.admins` (the app can't add rows to it). Make someone an admin with:
+
 ```bash
-aws amplifygen3 db query --env preview "update public.partners set status='approved', lat=31.63, lng=-7.99 where id=<id>"
+aws amplifygen3 db query --env preview --region eu-north-1 \
+  "insert into public.admins (user_id) select id from auth.\"user\" where email = '<their email>'"
 ```
-Libraries need `lat`/`lng` to appear on the map; ebook websites appear in Ebooks.
+
+They then see **Profile › Settings › Partner applications** with the number waiting, where they approve,
+decline or remove partners and can email the applicant. Approved libraries appear on the map; approved ebook
+websites appear in Ebooks. Row-level security enforces all of this: only admins can see pending applications,
+read contact emails or change a status.
 
 ### Where user data lives
 
@@ -149,6 +160,14 @@ auto-send: `profiles_private`), shelf, quotes, follows, requests and chat, artic
 shared book catalogue with descriptions (`books`). The browser keeps only the theme, so the first paint
 before sign-in is the right colour. Data an older version left in a browser is offered once as
 "Import data from this device" on Home, then removed from the browser.
+
+### Book search and suggestions
+
+The Explore search bar finds nearby books by title or author and also by meaning ("something scary", "a story
+set in space", other languages): `/api/search` sends the titles near the user to the AI model, which picks the
+ones that fit. The assistant can also suggest any real book in the world: each suggestion is checked on Open
+Library, and books nobody nearby has are shown as "Not on BookHop yet"; a tap saves one to the private
+Interested shelf. Without a working model, both fall back to plain word matching.
 
 ### Map and place search
 
