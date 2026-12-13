@@ -25,20 +25,24 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     else if (state.status === "signed-in" && !state.profile?.onboarded) router.replace("/onboarding");
   }, [state, router]);
 
-  return (
-    <Frame className={pushed ? "hide-tabs" : undefined}>
-      {ready ? (
-        <AppDataProvider>
-          <ExploreProvider>
-            <MapLayer visible={path === "/explore"} />
-            <div id="view">{children}</div>
-            <Tabs />
-          </ExploreProvider>
-        </AppDataProvider>
-      ) : (
+  // The data providers wrap the Frame, because sheets and toasts render inside the Frame
+  // (above the page) and sheets such as the meeting-spot picker read app data.
+  if (!ready)
+    return (
+      <Frame className={pushed ? "hide-tabs" : undefined}>
         <TabBar />
-      )}
-    </Frame>
+      </Frame>
+    );
+  return (
+    <AppDataProvider>
+      <ExploreProvider>
+        <Frame className={pushed ? "hide-tabs" : undefined}>
+          <MapLayer visible={path === "/explore"} />
+          <div id="view">{children}</div>
+          <Tabs />
+        </Frame>
+      </ExploreProvider>
+    </AppDataProvider>
   );
 }
 
