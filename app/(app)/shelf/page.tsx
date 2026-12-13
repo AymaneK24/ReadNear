@@ -57,12 +57,12 @@ export default function ShelfPage() {
                 onRead={
                   tab !== "finished"
                     ? async () => {
-                        if (await setStatus(book.id, "finished")) toast(`${book.title}: Finished`);
+                        toast((await setStatus(book.id, "finished")) ? `${book.title}: Finished` : "Could not save. Check your connection and try again.");
                       }
                     : undefined
                 }
                 onRemove={async () => {
-                  if (await setStatus(book.id, null)) toast(`Removed ${book.title}`);
+                  toast((await setStatus(book.id, null)) ? `Removed ${book.title}` : "Could not remove. Check your connection and try again.");
                 }}
                 onTap={() => sheet.open("page", () => <BookSheet book={book} />)}
               >

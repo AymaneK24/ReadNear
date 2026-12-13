@@ -28,7 +28,7 @@ export function ReaderSheet({ place }: { place: Place }) {
   const sheet = useSheet();
   const toast = useToast();
   const router = useRouter();
-  const { following, toggleFollow } = useApp();
+  const { following, toggleFollow, userId } = useApp();
   const ex = useExplore();
   const lib = place.kind === "library";
   const [d, setD] = useState<Loaded | null>(null);
@@ -65,6 +65,7 @@ export function ReaderSheet({ place }: { place: Place }) {
   }, [lib, place.id]);
 
   const fol = following.has(place.id);
+  const self = !lib && place.id === userId; // your own profile: no Follow, no Ask
   return (
     <>
       <div className="grabber" />
@@ -89,7 +90,7 @@ export function ReaderSheet({ place }: { place: Place }) {
               : `Appears at ${place.spot_name || "a public spot"} · ${fmtKm(place.km)}`}
           </div>
           {!lib && d?.profile && <LinkPills links={d.profile.links} />}
-          {!lib && (
+          {!lib && !self && (
             <button
               className={`follow ${fol ? "on" : ""}`}
               style={{ marginTop: 12 }}
@@ -169,6 +170,8 @@ export function ReaderSheet({ place }: { place: Place }) {
               </button>
             )}
           </>
+        ) : self ? (
+          <p className="small">This is you.</p>
         ) : (
           <>
             <button className="btn" disabled={!d?.books.length} onClick={() => sheet.push(() => <AskSheet place={place} books={d!.books} />)}>

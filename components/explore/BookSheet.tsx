@@ -13,10 +13,12 @@ import { AskSheet } from "./AskSheet";
 import { ReaderSheet } from "./ReaderSheet";
 
 /** Book details: description, who has it, my shelf status and the quote I kept (prototype bookView). */
-export function BookSheet({ book, holder }: { book: Book; holder?: Place }) {
+export function BookSheet({ book, holder: from }: { book: Book; holder?: Place }) {
   const sheet = useSheet();
   const toast = useToast();
   const { shelf, setStatus, userId } = useApp();
+  // Your own copy is not something to borrow: show the book without a holder.
+  const holder = from && !(from.kind === "reader" && from.id === userId) ? from : undefined;
   const st = shelf.get(book.id)?.status;
   const [desc, setDesc] = useState<string | null>(null);
   const [year, setYear] = useState<number | null>(book.year);

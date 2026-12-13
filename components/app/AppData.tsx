@@ -78,7 +78,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     loadFollows();
     reloadRequests();
     const t = setInterval(reloadRequests, 20000);
-    return () => clearInterval(t);
+    const back = () => {
+      if (document.visibilityState === "visible") {
+        loadShelf();
+        loadFollows();
+        reloadRequests();
+      }
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("pageshow", back); // iOS Safari restores pages from its back/forward cache
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("pageshow", back);
+    };
   }, [loadShelf, loadFollows, reloadRequests]);
 
   const saveSettings = useCallback(
@@ -110,11 +123,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const setStatus = useCallback(
     async (bookId: number, status: ShelfStatus | null) => {
       const b = backend();
-      const { error } = status
-        ? await b.from("shelf").upsert({ owner_id: user.id, book_id: bookId, status })
-        : await b.from("shelf").delete().eq("owner_id", user.id).eq("book_id", bookId);
-      if (!error) await loadShelf();
-      return !error;
+      // Done only when the server returns the saved/removed row (a refused write returns none).
+      const { data, error } = status
+        ? await b.from("shelf").upsert({ owner_id: user.id, book_id: bookId, status }).select("book_id")
+        : await b.from("shelf").delete().eq("owner_id", user.id).eq("book_id", bookId).select("book_id");
+      const ok = !error && !!data?.length;
+      await loadShelf(); // the list always shows what the database holds
+      return ok;
     },
     [user.id, loadShelf],
   );
@@ -134,6 +149,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const toggleFollow = useCallback(
     async (id: string) => {
+      if (id === user.id) return false; // you can't follow yourself (the database refuses it too)
       const on = !following.has(id);
       const b = backend();
       const { error } = on
