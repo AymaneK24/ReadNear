@@ -28,6 +28,7 @@ export default function HomePage() {
   const [hq, setHq] = useState("");
   const [picks, setPicks] = useState<Pick[]>([]);
   const [articles, setArticles] = useState<Authored[]>([]);
+  const [byInterest, setByInterest] = useState(true);
 
   useEffect(() => {
     let live = true;
@@ -35,11 +36,16 @@ export default function HomePage() {
       const b = backend();
       const interests = me.interests.length ? me.interests : undefined;
       let { data } = await b.rpc("nearby_books", { radius_km: radius, categories: interests });
-      if (!data?.length && interests) ({ data } = await b.rpc("nearby_books", { radius_km: radius }));
+      let matched = !!interests;
+      if (!data?.length && interests) {
+        ({ data } = await b.rpc("nearby_books", { radius_km: radius }));
+        matched = false;
+      }
       const { data: arts } = await b.from("articles").select("*").eq("status", "published").order("published_at", { ascending: false }).limit(30);
       const ids = [...new Set((arts || []).map((a) => a.author_id))];
       const { data: people } = ids.length ? await b.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
       if (!live) return;
+      setByInterest(matched);
       setPicks(((data || []) as Pick[]).sort((a, b) => a.km - b.km).slice(0, 10));
       setArticles((arts || []).map((a) => ({ ...(a as Article), author: a.author_id === me.id ? "You" : people?.find((p) => p.id === a.author_id)?.display_name || "A reader" })));
     })();
@@ -63,7 +69,7 @@ export default function HomePage() {
 
   const q = hq.trim().toLowerCase();
   const day = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).toUpperCase();
-  const because = me.interests.length ? "Because you like " + me.interests.slice(0, 2).join(" and ") : "Books close to you";
+  const because = me.interests.length && byInterest ? "Because you like " + me.interests.slice(0, 2).join(" and ") : "Books close to you";
 
   return (
     <div className="screen">
