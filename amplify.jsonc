@@ -12,7 +12,13 @@
   "backend": {
     "auth": {
       "appName": "BookHop",
-      "emailAndPassword": { "enabled": true }
+      "emailAndPassword": { "enabled": true },
+      "socialProviders": {
+        "google": {
+          "clientId": "923059990630-53ar8hgsttfl803g4bas95s4b816rgjm.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
+      }
     }
   }
 }
