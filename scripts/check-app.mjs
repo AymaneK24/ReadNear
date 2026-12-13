@@ -65,6 +65,10 @@ try {
   ok(nb.data?.some((x) => x.title === titles[0]) && nb.data.every((x) => x.category === "Classics"), "nearby_books finds finished books and filters by interest");
   ok(!nb.data?.some((x) => x.title === titles[1]), "nearby_books never shows a 'Will have' book");
 
+  // Nobody can follow themselves or ask themselves for a book.
+  ok(!!(await a.db.from("follows").insert({ follower_id: a.id, followee_id: a.id })).error, "you cannot follow yourself");
+  ok(!!(await a.db.from("requests").insert({ requester_id: a.id, owner_id: a.id, book_id: book[0].id, kind: "borrow" })).error, "you cannot ask yourself for a book");
+
   // Request flow: B asks A, wrong-side steps are refused.
   const r = await b.db.from("requests").insert({ requester_id: b.id, owner_id: a.id, book_id: book[0].id, kind: "borrow" }).select("id").single();
   ok(!r.error, "B can ask A for a book on A's public shelf");
