@@ -5,6 +5,7 @@ import { useSession } from "@/components/auth/Session";
 import { AppDataProvider, useApp } from "@/components/app/AppData";
 import { ExploreProvider } from "@/components/explore/ExploreState";
 import { MapLayer } from "@/components/explore/MapLayer";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { Frame } from "./Frame";
 import { TabBar, TABS } from "./TabBar";
 
@@ -37,7 +38,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     <AppDataProvider>
       <ExploreProvider>
         <Frame className={pushed ? "hide-tabs" : undefined}>
-          <MapLayer visible={path === "/explore"} />
+          <ErrorBoundary label="map" compact>
+            <MapLayer visible={path === "/explore"} />
+          </ErrorBoundary>
           <div id="view">{children}</div>
           <Tabs />
         </Frame>

@@ -1,4 +1,5 @@
 "use client";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 
@@ -155,7 +156,9 @@ function SheetEl({ s, open, close }: { s: Open; open: boolean; close: () => void
       {/* Earlier views stay mounted (hidden) so their state survives a push, like an iOS navigation stack. */}
       {s.hist.map((View, i) => (
         <div key={i} style={{ display: i === s.hist.length - 1 ? "contents" : "none" }}>
-          <View />
+          <ErrorBoundary compact>
+            <View />
+          </ErrorBoundary>
         </div>
       ))}
     </section>
