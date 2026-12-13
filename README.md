@@ -7,7 +7,7 @@ Borrow and exchange books with readers near you. A Next.js (App Router, TypeScri
 | Feature | Where |
 |---|---|
 | Sign-in (email/password, Google), onboarding (photo face check, kept on the device, name, 18+ date of birth, photo, terms, up to 4 interests) | `app/(auth)/`, `components/onboarding/` |
-| Explore: Google Map, reader and library pins, draggable "Nearby" sheet, 5/50/100 km from your meeting spot | `app/(app)/explore/`, `components/explore/` |
+| Explore: map (MapLibre + OpenFreeMap, free, no key), reader and library pins, draggable "Nearby" sheet, 5/50/100 km from your meeting spot | `app/(app)/explore/`, `components/explore/` |
 | Reader profile: books read, quote kept, articles, Follow, ask to borrow or exchange | `components/explore/ReaderSheet.tsx` |
 | Requests: asked → accepted → on the way → done, chat, directions link, email notifications | `app/(app)/requests/`, `app/api/notify/` |
 | Shelf: Finished, Reading, Will have, Interested; Open Library search with covers; swipe right = read, left = remove | `app/(app)/shelf/`, `components/shelf/` |
@@ -62,7 +62,6 @@ Check the rules: `AMPLIFY_BACKEND_URL=http://localhost:3001 AMPLIFY_BACKEND_PUBL
 | Name | Where it's used | Local (`.env.local`) | Deployed |
 |---|---|---|---|
 | `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | browser + server: backend URL and the publishable (client-safe) key | set by `local run` | set by every deployment |
-| `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | browser: Google Maps JavaScript API (map, Places search, directions). Public by design: restrict it to your site's domains in Google Cloud | your key | `aws amplifygen3 var set NEXT_PUBLIC_GOOGLE_MAPS_KEY <key> -e preview` |
 | `BUCKET_NAME`, `BUCKET_REGION` | server: photo bucket | the bucket name, `eu-north-1` | `s3` integration `bookhop_media` |
 | `BEDROCK_REGION`, `BEDROCK_MODEL_ID` / `AI_MODEL_ID` | server: assistant model | `eu-north-1`, `eu.anthropic.claude-haiku-5-5` | `bedrock` integration `bookhop_ai` (pins the model) |
 | `GROQ_API_KEY` (secret), `GROQ_MODEL` | server: assistant model on Groq; when the key is set it is used instead of Bedrock | your key | `var set GROQ_API_KEY --secret -e preview` |
@@ -82,7 +81,6 @@ aws s3api create-bucket --bucket bookhop-media-775482273583-eun1 --region eu-nor
 aws amplifygen3 integration connect s3 --name bookhop_media --id bookhop-media-775482273583-eun1 --env preview --region eu-north-1
 aws amplifygen3 integration connect bedrock --name bookhop_ai --env preview --region eu-north-1 \
   --arn arn:aws:bedrock:eu-north-1:775482273583:inference-profile/eu.anthropic.claude-haiku-5-5
-aws amplifygen3 var set NEXT_PUBLIC_GOOGLE_MAPS_KEY <key> -e preview --region eu-north-1
 aws amplifygen3 deploy --env preview --region eu-north-1
 ```
 
@@ -152,6 +150,13 @@ shared book catalogue with descriptions (`books`). The browser keeps only the th
 before sign-in is the right colour. Data an older version left in a browser is offered once as
 "Import data from this device" on Home, then removed from the browser.
 
+### Map and place search
+
+The map is MapLibre GL with OpenFreeMap tiles (OpenStreetMap data): free, no API key, no daily quota.
+Meeting spots are searched with Photon (OpenStreetMap geocoder, also free and keyless); "Show the way"
+draws the two spots on the map and opens turn-by-turn directions in the phone's maps app. If the map can't
+load (no WebGL, tiles unreachable) the app falls back to a simple drawn map.
+
 ### Assistant and voice
 
 `/api/assistant` sends the last 10 messages with a short system prompt (BookHop book assistant, the user's
@@ -185,8 +190,7 @@ Prices change; see each service's pricing page. What each part bills for:
 | Amazon Bedrock | input and output tokens per assistant message (Claude Haiku is the low-cost tier); each message may make a few tool calls | https://aws.amazon.com/bedrock/pricing/ |
 | Amazon S3 | GB stored, requests, data out. Photos are scaled down in the browser (≤1400 px JPEG) before upload | https://aws.amazon.com/s3/pricing/ |
 | Amazon SES | per email sent | https://aws.amazon.com/ses/pricing/ |
-| Google Maps Platform | map loads, Places text search, geocoding and directions. The map loads once per visit (kept alive across tabs). Set quotas and a budget alert in Google Cloud | https://mapsplatform.google.com/pricing/ |
-| Open Library, Open-Meteo geocoding | free public APIs (no key) | — |
+| OpenFreeMap tiles, Photon place search, Open Library, Open-Meteo, Wikipedia | free public services, no key or account (fair use; heavy traffic should self-host or use a paid tile plan) | — |
 
 Every deployment URL, `preview` included, is public: anyone can open the site. The AI and upload routes
 require a signed-in user, so only accounts can spend Bedrock tokens and S3 storage. To keep preview private
@@ -197,5 +201,5 @@ while testing: `aws amplifygen3 access-control enable -e preview`.
 - Turn on email verification: `"emailAndPassword": { "enabled": true, "requireEmailVerification": true }`.
 - Replace the face check with a real identity service (today it does no face matching; the selfie never leaves the device).
 - Review the Terms and Privacy text for the countries you serve.
-- Add a Content-Security-Policy that allows Google Maps, Open Library covers and the backend URL
+- Add a Content-Security-Policy that allows tiles.openfreemap.org, photon.komoot.io, Open Library covers and the backend URL
   (`next.config.ts` already sets HSTS, nosniff, frame and permissions headers).

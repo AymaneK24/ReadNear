@@ -6,15 +6,16 @@ import { useSheet } from "@/components/shell/Sheets";
 import { useTheme } from "@/components/shell/ThemeProvider";
 import { useToast } from "@/components/shell/Toast";
 import { Icon } from "@/components/ui/Icon";
-import { DARKMAP, type G, loadMaps, MAPS_KEY, onMapsAuthFailure, streetsSVG } from "@/lib/gmaps";
-import { count, gap, travelMode, type LatLng } from "@/lib/geo";
+import { createMap, fromML, type MLMap, STYLE, streetsSVG, toML } from "@/lib/maps";
+import { count, gap, type LatLng } from "@/lib/geo";
 import type { Place } from "@/lib/types";
 import { useExplore } from "./ExploreState";
 import { ReaderSheet } from "./ReaderSheet";
 
 /**
- * The map behind Explore: Google Maps with the prototype's pins (readers, libraries, groups,
- * "You" at the meeting spot), or the prototype's drawn map when no key is set.
+ * The map behind Explore: MapLibre with OpenFreeMap tiles (free, no key) and the prototype's pins
+ * (readers, libraries, groups, "You" at the meeting spot) drawn on top by React. The prototype's
+ * drawn map takes over if the map can't load (no WebGL, tiles unreachable).
  * Kept mounted across tabs so the map loads once.
  */
 export function MapLayer({ visible }: { visible: boolean }) {
@@ -26,50 +27,53 @@ export function MapLayer({ visible }: { visible: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const gdiv = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const [gmap, setGmap] = useState<G | null>(null);
-  const overlay = useRef<G | null>(null);
+  const [gmap, setGmap] = useState<MLMap | null>(null);
   const mock = useRef({ at: center as LatLng, zoom: 15 });
   const [, setTick] = useState(0);
   const redraw = useCallback(() => setTick((t) => t + 1), []);
   const [started, setStarted] = useState(false);
 
-  // Start Google Maps the first time Explore is shown.
+  // Start the map the first time Explore is shown.
   if (visible && !started) setStarted(true);
   useEffect(() => {
-    if (!started || !MAPS_KEY) return;
+    if (!started) return;
     let live = true;
-    const off = onMapsAuthFailure(() => {
+    let m: MLMap | null = null;
+    const fail = () => {
+      if (!live) return;
+      m?.remove();
       setGmap(null);
-      overlay.current = null;
-      toast("Google Maps is unavailable. Showing a simple map.");
-    });
-    loadMaps().then((google) => {
-      if (!live || !google || !gdiv.current) return;
-      const m = new google.maps.Map(gdiv.current, {
-        center: { lat: ex.view.at[0], lng: ex.view.at[1] },
-        zoom: ex.view.zoom,
-        disableDefaultUI: true,
-        gestureHandling: "greedy",
-        clickableIcons: false,
+      toast("The map couldn’t load. Showing a simple map.");
+    };
+    createMap(gdiv.current!, ex.view.at, ex.view.zoom, dark).then((map) => {
+      if (!live) return map?.remove();
+      if (!map) return fail();
+      m = map;
+      let loaded = false;
+      const slow = setTimeout(() => !loaded && fail(), 15000);
+      map.once("load", () => {
+        loaded = true;
+        clearTimeout(slow);
       });
-      const o = new google.maps.OverlayView();
-      o.onAdd = o.onRemove = () => {};
-      o.draw = redraw;
-      o.setMap(m);
-      m.addListener("bounds_changed", redraw);
-      overlay.current = o;
-      setGmap(m);
+      map.on("error", (e) => !loaded && /style|fetch|webgl/i.test(String(e.error?.message)) && (clearTimeout(slow), fail()));
+      map.on("move", redraw);
+      map.on("resize", redraw);
+      setGmap(map);
     });
     return () => {
       live = false;
-      off();
+      m?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started]);
 
   useEffect(() => {
-    gmap?.setOptions({ styles: dark ? DARKMAP : null });
+    gmap?.setStyle(dark ? STYLE.dark : STYLE.light);
   }, [gmap, dark]);
+  // The map was hidden while on other tabs: measure again when it shows.
+  useEffect(() => {
+    if (visible) gmap?.resize();
+  }, [visible, gmap]);
 
   const size = () => [wrap.current?.clientWidth || 393, wrap.current?.clientHeight || 800] as const;
   // Where the spot sits: between the search bar and the Nearby sheet (the prototype's focus()).
@@ -82,9 +86,8 @@ export function MapLayer({ visible }: { visible: boolean }) {
 
   const project = useCallback(
     ([lat, lng]: LatLng): [number, number] => {
-      const proj = overlay.current?.getProjection?.();
-      if (gmap && proj) {
-        const pt = proj.fromLatLngToContainerPixel(new window.google.maps.LatLng(lat, lng));
+      if (gmap) {
+        const pt = gmap.project([lng, lat]);
         return [pt.x, pt.y];
       }
       const { at, zoom } = mock.current;
@@ -101,9 +104,9 @@ export function MapLayer({ visible }: { visible: boolean }) {
     if (gmap) {
       const [w, h] = size();
       const f = focus();
-      gmap.setZoom(zoom);
-      gmap.setCenter({ lat: at[0], lng: at[1] });
-      gmap.panBy(w / 2 - f[0], h / 2 - f[1]);
+      // Put the point at the focus (between the search bar and the Nearby sheet), not the middle.
+      gmap.jumpTo({ center: [at[1], at[0]], zoom: toML(zoom) });
+      gmap.panBy([w / 2 - f[0], h / 2 - f[1]], { duration: 0 });
     }
     redraw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,37 +141,19 @@ export function MapLayer({ visible }: { visible: boolean }) {
         },
       };
 
-  // Route to a library or a reader's spot.
-  const routeView = useRef<G | null>(null);
+  // Route to a library or a reader's spot: show both ends; the directions button opens turn-by-turn
+  // directions in the phone's maps app.
   useEffect(() => {
-    routeView.current?.setMap(null);
-    routeView.current = null;
     const p = ex.route;
     if (!gmap || !p) return;
-    let live = true;
-    const google = window.google;
-    new google.maps.DirectionsService()
-      .route({
-        origin: { lat: center[0], lng: center[1] },
-        destination: { lat: p.lat, lng: p.lng },
-        travelMode: travelMode(p.km) === "walking" ? "WALKING" : "DRIVING",
-      })
-      .then((res: G) => {
-        if (!live) return;
-        routeView.current = new google.maps.DirectionsRenderer({
-          map: gmap,
-          directions: res,
-          suppressMarkers: true,
-          preserveViewport: true,
-          polylineOptions: { strokeColor: "#E8694A", strokeWeight: 6, strokeOpacity: 0.9 },
-        });
-        const [, h] = size();
-        gmap.fitBounds(res.routes[0].bounds, { top: 130, bottom: h * 0.44 + 30, left: 30, right: 70 });
-      })
-      .catch(() => live && toast("No route found. Use the directions button."));
-    return () => {
-      live = false;
-    };
+    const [, h] = size();
+    gmap.fitBounds(
+      [
+        [Math.min(center[1], p.lng), Math.min(center[0], p.lat)],
+        [Math.max(center[1], p.lng), Math.max(center[0], p.lat)],
+      ],
+      { padding: { top: 140, bottom: h * 0.44 + 40, left: 50, right: 80 }, maxZoom: toML(17), duration: 600 },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gmap, ex.route?.id]);
 
@@ -190,7 +175,7 @@ export function MapLayer({ visible }: { visible: boolean }) {
     const p = list[0];
     const spread = Math.max(0.2, ...list.map((q) => gap([p.lat, p.lng], [q.lat, q.lng])));
     const fit = Math.floor(Math.log2((200 * 40075 * Math.cos((p.lat * Math.PI) / 180)) / (256 * spread)));
-    const z = gmap ? gmap.getZoom() : mock.current.zoom;
+    const z = gmap ? fromML(gmap.getZoom()) : mock.current.zoom;
     ex.recenter([p.lat, p.lng], Math.min(17, Math.max(fit, z + 2)));
   }
 
@@ -201,6 +186,11 @@ export function MapLayer({ visible }: { visible: boolean }) {
         <svg id="streets" ref={svg} />
       </div>
       <div id="pins">
+        {visible && ex.route && (
+          <svg className="routeline" aria-hidden="true">
+            <line x1={mx} y1={my} x2={project([ex.route.lat, ex.route.lng])[0]} y2={project([ex.route.lat, ex.route.lng])[1]} />
+          </svg>
+        )}
         {groups.map(({ x, y, list }) => {
           const p = list[0];
           const dim = list.some(ex.matches) ? "" : "dim";

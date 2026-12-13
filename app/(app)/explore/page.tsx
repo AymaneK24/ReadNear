@@ -9,7 +9,6 @@ import { useSheet } from "@/components/shell/Sheets";
 import { Avatar, Chevron, Empty } from "@/components/ui/bits";
 import { Icon } from "@/components/ui/Icon";
 import { count, dirUrl, fmtKm, travelMode, trip } from "@/lib/geo";
-import { MAPS_KEY } from "@/lib/gmaps";
 import { geocode, type Hit } from "@/lib/places";
 import type { Place } from "@/lib/types";
 
@@ -25,8 +24,11 @@ export default function ExplorePage() {
   // First visit without a spot: ask for one, as the prototype does after onboarding.
   useEffect(() => {
     if (!spot && !asked.current) {
-      asked.current = true;
-      const t = setTimeout(() => sheet.open("tall", () => <SpotSheet />), 300);
+      // Mark it asked only when the sheet really opens (a re-run before then must not cancel it).
+      const t = setTimeout(() => {
+        asked.current = true;
+        sheet.open("tall", () => <SpotSheet />);
+      }, 300);
       return () => clearTimeout(t);
     }
   }, [spot, sheet]);
@@ -90,7 +92,6 @@ export default function ExplorePage() {
           <Icon name="pin" size={24} />
         </button>
       </div>
-      {!MAPS_KEY && <div className="mapnote">Simple map: the Google Maps key is not set.</div>}
       <button
         className="mapbtn"
         onClick={() => sheet.open("page", () => <AssistantSheet />)}

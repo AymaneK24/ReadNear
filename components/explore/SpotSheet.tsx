@@ -4,7 +4,8 @@ import { useApp } from "@/components/app/AppData";
 import { useSheet } from "@/components/shell/Sheets";
 import { useToast } from "@/components/shell/Toast";
 import { Icon } from "@/components/ui/Icon";
-import { type G, loadMaps, MAPS_KEY, streetsSVG } from "@/lib/gmaps";
+import { useTheme } from "@/components/shell/ThemeProvider";
+import { createMap, type MLMap, streetsSVG } from "@/lib/maps";
 import { fmtKm, gap, type LatLng } from "@/lib/geo";
 import { findPlaces, type Hit, onLand } from "@/lib/places";
 
@@ -25,7 +26,8 @@ export function SpotSheet({ onSaved }: { onSaved?: (at: LatLng) => void }) {
   const [name, setName] = useState(spot?.name || "");
   const at = useRef<LatLng>(start.current);
   const fromSearch = useRef(!!spot);
-  const mini = useRef<G | null>(null);
+  const mini = useRef<MLMap | null>(null);
+  const { dark } = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -36,32 +38,29 @@ export function SpotSheet({ onSaved }: { onSaved?: (at: LatLng) => void }) {
     svg.current.innerHTML = streetsSVG(at.current, 16, b.clientWidth, b.clientHeight, [b.clientWidth / 2, b.clientHeight / 2]);
   };
 
-  // Mini map: Google when available, else the drawn map with drag.
+  // Mini map (OpenFreeMap); the drawn map with drag if it can't load.
   useEffect(() => {
     let live = true;
+    let m: MLMap | null = null;
     drawMock();
-    if (MAPS_KEY)
-      loadMaps().then((google) => {
-        if (!live || !google || !mapEl.current) return;
-        const m = new google.maps.Map(mapEl.current, {
-          center: { lat: at.current[0], lng: at.current[1] },
-          zoom: 16,
-          disableDefaultUI: true,
-          gestureHandling: "greedy",
-          clickableIcons: false,
-        });
-        m.addListener("dragend", () => {
-          const c = m.getCenter();
-          at.current = [c.lat(), c.lng()];
-          fromSearch.current = false;
-        });
-        mini.current = m;
-        if (svg.current) svg.current.innerHTML = "";
+    createMap(mapEl.current!, at.current, 16, dark).then((map) => {
+      if (!live) return map?.remove();
+      if (!map) return;
+      m = map;
+      map.on("dragend", () => {
+        const c = map.getCenter();
+        at.current = [c.lat, c.lng];
+        fromSearch.current = false;
       });
+      mini.current = map;
+      if (svg.current) svg.current.innerHTML = "";
+    });
     return () => {
       live = false;
+      m?.remove();
       mini.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Search as you type.
@@ -144,7 +143,7 @@ export function SpotSheet({ onSaved }: { onSaved?: (at: LatLng) => void }) {
                       setName(h.name);
                       at.current = [...h.at];
                       fromSearch.current = true;
-                      if (mini.current) mini.current.setCenter({ lat: h.at[0], lng: h.at[1] });
+                      if (mini.current) mini.current.jumpTo({ center: [h.at[1], h.at[0]] });
                       else drawMock();
                     }}
                   >

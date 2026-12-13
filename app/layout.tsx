@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Newsreader } from "next/font/google";
 import { ThemeProvider, themeBootScript } from "@/components/shell/ThemeProvider";
 import { SessionProvider } from "@/components/auth/Session";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "@/styles/tokens.css";
 import "@/styles/frame.css";
 import "@/styles/controls.css";
