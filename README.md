@@ -1,0 +1,160 @@
+# BookHop
+
+Borrow and exchange books with readers near you. A Next.js (App Router, TypeScript) web app on
+**AWS Amplify Gen 3**, with its Postgres backend and sign-in, built from the prototype in
+`prototype/index.html` (same colours, fonts, spacing, iOS tab bar and sheets).
+
+| Feature | Where |
+|---|---|
+| Sign-in (email/password, Google), onboarding (demo face check, name, 18+ date of birth, photo, terms, up to 4 interests) | `app/(auth)/`, `components/onboarding/` |
+| Explore: Google Map, reader and library pins, draggable "Nearby" sheet, 5/50/100 km from your meeting spot | `app/(app)/explore/`, `components/explore/` |
+| Reader profile: books read, quote kept, articles, Follow, ask to borrow or exchange | `components/explore/ReaderSheet.tsx` |
+| Requests: asked → accepted → on the way → done, chat, directions link, email notifications | `app/(app)/requests/`, `app/api/notify/` |
+| Shelf: Finished, Reading, Will have, Interested; Open Library search with covers; swipe right = read, left = remove | `app/(app)/shelf/`, `components/shelf/` |
+| Articles: rich-text editor, cover photo and photos in S3, drafts, reading view | `components/articles/`, `app/(app)/articles/`, `app/api/upload/`, `app/api/media/` |
+| Profile, Following, Settings, light/dark/automatic theme | `app/(app)/profile/` |
+| Partners: libraries (map pin) and ebook websites (Ebooks tab) apply to be listed | `app/(app)/partners/`, `app/(app)/ebooks/` |
+| AI assistant (Amazon Bedrock): nearby books within your distance, ideas from your interests, summaries, accept/decline after you confirm, voice in/out | `app/api/assistant/`, `components/assistant/` |
+
+## Privacy and data rules
+
+All data lives in Postgres tables created by the SQL files in `migrations/`. Every table has
+row-level security, so the rules hold whatever a client sends:
+
+- Users can only change their own rows.
+- Other signed-in users see a reader's **public profile** (`profiles`), their **Finished and Reading shelf**
+  rows, their **meeting spot name and location**, published articles and kept quotes.
+- **Private** (owner only): legal name, date of birth, terms acceptance and face-check time (`profiles_private`),
+  "Will have" and "Interested" shelf rows, drafts.
+- Requests and their chat are visible only to the two people involved; a request's status can only move
+  along the flow, by the right person (a database trigger enforces it).
+- Under-18 dates of birth are refused by the database, not only the form.
+- **Live GPS is never requested or stored.** Users pick a public meeting spot by search; every distance
+  (`nearby()`, `nearby_books()`) is measured between meeting spots.
+- Partner applications arrive as `pending`; contact emails are never readable through the Data API.
+
+`scripts/check-app.mjs` checks these rules end to end (30 checks) with throwaway users.
+
+## Run it locally
+
+Prerequisites: Node.js 22.12+, Docker running, AWS CLI v2 (latest), AWS credentials (`aws login`).
+
+```bash
+npm install
+cp .env.example .env.local        # then fill in the values (see below)
+aws amplifygen3 local run         # starts Postgres + auth + Data API (port 3001) and Next.js (port 3000)
+./scripts/seed-local.sh           # once: the prototype's sample readers, libraries, books, quotes, articles
+```
+
+Open http://localhost:3000, create an account and pick a meeting spot (try "Café Clock, Marrakesh": the
+sample readers are around Marrakesh, with a few in Casablanca, Paris, Tokyo and New York).
+
+`local stop` stops the stack and keeps the data. Emails sent by the local backend (password reset) land in
+Mailpit at http://localhost:8025.
+
+Schema changes: `aws amplifygen3 local migration create --description "..."`, write the SQL (with grants,
+RLS and policies), `aws amplifygen3 local migration apply`, then
+`aws amplifygen3 local gen-types --output-file lib/db.types.ts`. Never edit an applied migration.
+
+Check the rules: `AMPLIFY_BACKEND_URL=http://localhost:3001 AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local CHECK_PASSWORD="$(openssl rand -base64 18)" node scripts/check-app.mjs`, then delete the three `test user:` emails it prints with `aws amplifygen3 local backend user delete --email <email> --yes`.
+
+## Environment variables
+
+| Name | Where it's used | Local (`.env.local`) | Deployed |
+|---|---|---|---|
+| `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | browser + server: backend URL and the publishable (client-safe) key | set by `local run` | set by every deployment |
+| `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | browser: Google Maps JavaScript API (map, Places search, directions). Public by design: restrict it to your site's domains in Google Cloud | your key | `aws amplifygen3 var set NEXT_PUBLIC_GOOGLE_MAPS_KEY <key> -e preview` |
+| `BUCKET_NAME`, `BUCKET_REGION` | server: photo bucket | the bucket name, `eu-north-1` | `s3` integration `bookhop_media` |
+| `BEDROCK_REGION`, `BEDROCK_MODEL_ID` / `AI_MODEL_ID` | server: assistant model | `eu-north-1`, `eu.anthropic.claude-haiku-5-5` | `bedrock` integration `bookhop_ai` (pins the model) |
+| `NOTIFY_FROM_EMAIL`, `SES_REGION` | server: sender of request emails (Amazon SES). Empty = no emails | a verified SES address | see "Email notifications" |
+| `APP_URL` | server: link in emails | `http://localhost:3000` | the site URL |
+
+Nothing secret goes in a `NEXT_PUBLIC_*` variable. `.env.local` is gitignored and never deployed.
+
+## AWS setup (already done for this account)
+
+Region: **eu-north-1** (Stockholm): the account's organization allows Amplify Gen 3 only there.
+
+```bash
+aws amplifygen3 create --region eu-north-1
+aws s3api create-bucket --bucket bookhop-media-775482273583-eun1 --region eu-north-1 \
+  --create-bucket-configuration LocationConstraint=eu-north-1          # private, public access blocked, HTTPS-only policy
+aws amplifygen3 integration connect s3 --name bookhop_media --id bookhop-media-775482273583-eun1 --env preview --region eu-north-1
+aws amplifygen3 integration connect bedrock --name bookhop_ai --env preview --region eu-north-1 \
+  --arn arn:aws:bedrock:eu-north-1:775482273583:inference-profile/eu.anthropic.claude-haiku-5-5
+aws amplifygen3 var set NEXT_PUBLIC_GOOGLE_MAPS_KEY <key> -e preview --region eu-north-1
+aws amplifygen3 deploy --env preview --region eu-north-1
+./scripts/seed-env.sh preview                                          # demo data on preview
+```
+
+Integrations give the deployed server code least-privilege access to just that bucket and that model.
+Production: the same `var set` / `integration connect` with `-e production`, then
+`aws amplifygen3 deploy -e production` **only after checking preview**.
+
+### Google sign-in
+
+The code is ready (`auth.signIn.social({ provider: "google" })`); it needs an OAuth client:
+
+1. Google Cloud console → APIs & Services → Credentials → Create OAuth client ID (Web application).
+2. Authorized redirect URIs: `http://localhost:3001/auth/callback/google` (local) and
+   `<backend URL>/auth/callback/google` for each environment (`aws amplifygen3 backend info -e preview`).
+3. Add to `amplify.jsonc` inside `backend.auth`:
+   ```jsonc
+   "socialProviders": { "google": { "clientId": "<id>.apps.googleusercontent.com", "clientSecret": "${env:GOOGLE_CLIENT_SECRET}" } }
+   ```
+4. Local: add `GOOGLE_CLIENT_SECRET=...` to `.secrets/client_secrets.env`, then `aws amplifygen3 local run`.
+   Deployed: `printf %s "$SECRET" | aws amplifygen3 var set GOOGLE_CLIENT_SECRET --secret --scope BACKEND --env preview`, then deploy.
+
+Until then the Google button says Google sign-in isn't set up and email sign-in works.
+
+### Email notifications (Amazon SES)
+
+The server emails the other person when a request is asked, accepted, declined, on the way, done, or gets a
+message (`app/api/notify`). Setup:
+
+- The sender `aymanekenbouch@gmail.com` is registered in SES (eu-north-1): click the verification link sent to it.
+- New SES accounts are in the **sandbox**: they only deliver to verified addresses. Request production access
+  in the SES console to email every user. For good deliverability use an address on your own domain
+  (verify the domain with DKIM) rather than a Gmail address.
+- Locally it works with your own AWS credentials. Deployed, SES needs a `custom` integration, which requires the
+  environment in `full` role-permissions mode (the role then has `PowerUserAccess`; narrow it with
+  `env edit --role-arn`). That is a security decision, so it's not enabled yet.
+
+### Approving a partner
+
+```bash
+aws amplifygen3 db query --env preview "update public.partners set status='approved', lat=31.63, lng=-7.99 where id=<id>"
+```
+Libraries need `lat`/`lng` to appear on the map; ebook websites appear in Ebooks.
+
+### Amazon Bedrock access
+
+The assistant uses Claude Haiku 5.5 through the EU inference profile. When this was set up, the AWS account
+was still being verified and Bedrock refused calls; the assistant then answers "isn't available yet". Once the
+account is verified, test the model once in the Bedrock console playground, then the assistant works with no
+code change.
+
+## Costs
+
+Prices change; see each service's pricing page. What each part bills for:
+
+| Service | What is billed | Pricing |
+|---|---|---|
+| AWS Amplify Gen 3 (hosting + backend) | builds, requests, data transfer, and backend database compute (BCU-hours) and storage. On the free plan an unused backend pauses after 7 days (`aws amplifygen3 backend resume`). `aws amplifygen3 app get --app bookhop --region eu-north-1` shows this month's BCU-hours | https://aws.amazon.com/amplify/pricing/ |
+| Amazon Bedrock | input and output tokens per assistant message (Claude Haiku is the low-cost tier); each message may make a few tool calls | https://aws.amazon.com/bedrock/pricing/ |
+| Amazon S3 | GB stored, requests, data out. Photos are scaled down in the browser (≤1400 px JPEG) before upload | https://aws.amazon.com/s3/pricing/ |
+| Amazon SES | per email sent | https://aws.amazon.com/ses/pricing/ |
+| Google Maps Platform | map loads, Places text search, geocoding and directions. The map loads once per visit (kept alive across tabs). Set quotas and a budget alert in Google Cloud | https://mapsplatform.google.com/pricing/ |
+| Open Library, Open-Meteo geocoding | free public APIs (no key) | — |
+
+Every deployment URL, `preview` included, is public: anyone can open the site. The AI and upload routes
+require a signed-in user, so only accounts can spend Bedrock tokens and S3 storage. To keep preview private
+while testing: `aws amplifygen3 access-control enable -e preview`.
+
+## Before launch
+
+- Turn on email verification: `"emailAndPassword": { "enabled": true, "requireEmailVerification": true }`.
+- Replace the demo face check with a real identity service (the selfie is never uploaded today).
+- Review the Terms and Privacy text for the countries you serve.
+- Add a Content-Security-Policy that allows Google Maps, Open Library covers and the backend URL
+  (`next.config.ts` already sets HSTS, nosniff, frame and permissions headers).
