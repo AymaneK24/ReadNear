@@ -1,7 +1,44 @@
 # ReadNear
 
-Borrow and exchange books with readers near you. A Next.js (App Router, TypeScript) web app on
-**AWS Amplify Gen 3**, with its Postgres backend and sign-in, built from an HTML
+**Find books near you. Borrow them, swap them, meet the people who loved them.**
+
+ReadNear is a web app for passing books on: you see what readers around you have finished, ask to borrow or swap,
+agree on a public meeting spot, and meet. Built with the AWS Agent Toolkit (Amplify skill) and deployed on
+**AWS Amplify Gen 3**.
+
+- **Live app:** https://readnear.amplify.app
+- **Demo video (2:25):** VIDEO_LINK
+- **Article:** ARTICLE_LINK
+- **Category:** #daily-life-enhancement
+
+| Explore the map | A reader's shelf |
+|---|---|
+| ![Explore map with nearby readers in Rabat](docs/screenshots/app-explore-map.jpg) | ![Nour's profile with the books she has read](docs/screenshots/app-reader-profile.jpg) |
+
+## Built with the AWS Agent Toolkit
+
+The Amplify skill was installed with the AWS Agent Toolkit and used by the coding agent (Claude Code) to plan,
+build and deploy the app:
+
+```bash
+aws agent-toolkit add-skill --skill-name aws-amplify
+```
+
+![The aws-amplify skill installed with the Agent Toolkit](docs/screenshots/agent-toolkit-amplify-skill.png)
+![Claude Code loading the aws-amplify skill to build ReadNear](docs/screenshots/claude-code-amplify-skill.png)
+
+## Deployed on Amplify (free tier)
+
+Production runs at https://readnear.amplify.app, deployed with `aws amplifygen3 deploy -e production`. The account
+is on the AWS free plan: this month's cost is $0.00, covered by free-tier credits.
+
+![Amplify console: production deployment live](docs/screenshots/amplify-console-production.png)
+![Amplify app view: production and preview environments](docs/screenshots/amplify-app-view.png)
+![Billing: free plan, $0.00 month to date](docs/screenshots/billing-free-plan.png)
+
+## What's inside
+
+A Next.js (App Router, TypeScript) web app on AWS Amplify Gen 3, with its Postgres backend and sign-in, built from an HTML
 prototype (kept locally, not in the repository) with the same colours, fonts, spacing, iOS tab bar and sheets.
 
 | Feature | Where |
@@ -76,11 +113,11 @@ Region: **eu-north-1** (Stockholm): the account's organization allows Amplify Ge
 
 ```bash
 aws amplifygen3 create --region eu-north-1
-aws s3api create-bucket --bucket bookhop-media-775482273583-eun1 --region eu-north-1 \
+aws s3api create-bucket --bucket bookhop-media-<account-id>-eun1 --region eu-north-1 \
   --create-bucket-configuration LocationConstraint=eu-north-1          # private, public access blocked, HTTPS-only policy
-aws amplifygen3 integration connect s3 --name bookhop_media --id bookhop-media-775482273583-eun1 --env preview --region eu-north-1
+aws amplifygen3 integration connect s3 --name bookhop_media --id bookhop-media-<account-id>-eun1 --env preview --region eu-north-1
 aws amplifygen3 integration connect bedrock --name bookhop_ai --env preview --region eu-north-1 \
-  --arn arn:aws:bedrock:eu-north-1:775482273583:inference-profile/eu.anthropic.claude-haiku-5-5
+  --arn arn:aws:bedrock:eu-north-1:<account-id>:inference-profile/eu.anthropic.claude-haiku-5-5
 aws amplifygen3 deploy --env preview --region eu-north-1
 ```
 
@@ -111,7 +148,7 @@ Until then the Google button says Google sign-in isn't set up and email sign-in 
 The server emails the other person when a request is asked, accepted, declined, on the way, done, or gets a
 message (`app/api/notify`). Setup:
 
-- The sender `aymanekenbouch@gmail.com` is registered in SES (eu-north-1): click the verification link sent to it.
+- Register the sender address in SES (eu-north-1) and click the verification link sent to it.
 - New SES accounts are in the **sandbox**: they only deliver to verified addresses. Request production access
   in the SES console to email every user. For good deliverability use an address on your own domain
   (verify the domain with DKIM) rather than a Gmail address.
@@ -222,3 +259,8 @@ while testing: `aws amplifygen3 access-control enable -e preview`.
 - Review the Terms and Privacy text for the countries you serve.
 - Add a Content-Security-Policy that allows tiles.openfreemap.org, photon.komoot.io, Open Library covers and the backend URL
   (`next.config.ts` already sets HSTS, nosniff, frame and permissions headers).
+
+## License
+
+[MIT](LICENSE) © 2026 Aymane Kenbouch. Book data and covers from [Open Library](https://openlibrary.org);
+map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
