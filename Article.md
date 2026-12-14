@@ -2,8 +2,6 @@
 
 *How I built a book-sharing app for my city with the AWS Agent Toolkit and Amplify, and what it costs to run.*
 
-![ReadNear: readers and books near you in Rabat](docs/screenshots/app-explore-map.jpg)
-
 ## What I built
 
 ReadNear is a web app that shows you the books people around you have already read and are happy to pass on. You open the map and see readers and partner libraries near you. You tap a reader, look at their shelf, and ask to borrow a book or swap it for one of yours. When they accept, you chat, agree on a time, and meet at a public spot they chose. When you're done, you write a short article about the book so the next reader finds it.
@@ -28,7 +26,7 @@ Last year I realised I was buying books I would read once and then never touch a
 
 Books are expensive for many students where I live, in Rabat. Libraries close early, and "good books near me" gives you millions of search results and not one book you can hold today. The problem isn't that the books don't exist. It's that you can't see them.
 
-ReadNear makes them visible. It also does something I didn't expect when I started: it puts readers in touch. A swap means a conversation with someone who loved the same book. That's why I tagged it **daily life enhancement**: it saves money, gives books a second life, and turns a solitary habit into a small social one.
+ReadNear is for one person first: a student like me, with little money and a lot of curiosity, who wants to read something real tonight instead of scrolling. ReadNear makes the books around them visible. It also does something I didn't expect when I started: it puts readers in touch. A swap means a conversation with someone who loved the same book. That's why I tagged it **daily life enhancement**: it saves money, gives books a second life, and turns a solitary habit into a small social one.
 
 ## My "aha" moment
 
@@ -84,7 +82,7 @@ My advice: set a small budget alert in AWS Billing on day one, so any surprise r
 
 - **Live app:** https://readnear.amplify.app
 - **Code:** https://github.com/AymaneK24/ReadNear
-- **Demo video:** VIDEO_LINK
+- **Demo video (2:25):** https://www.youtube.com/watch?v=mzE-uGUaM-4
 
 The books you're looking for might already be a short walk away. Read it, then pass it on.
 
