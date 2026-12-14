@@ -7,7 +7,7 @@ agree on a public meeting spot, and meet. Built with the AWS Agent Toolkit (Ampl
 **AWS Amplify Gen 3**.
 
 - **Live app:** https://readnear.amplify.app
-- **Demo video (2:25):** VIDEO_LINK
+- **Demo video (2:25):** https://www.youtube.com/watch?v=mzE-uGUaM-4
 - **Article:** ARTICLE_LINK
 - **Category:** #daily-life-enhancement
 
